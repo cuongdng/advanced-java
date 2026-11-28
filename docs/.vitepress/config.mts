@@ -1,4 +1,18 @@
-import { defineConfig } from "vitepress";
+import { defineConfig, type HeadConfig } from "vitepress";
+
+// Minimal typing for build-time env access (avoids needing @types/node).
+declare const process: { env: Record<string, string | undefined> };
+
+// Set GA_MEASUREMENT_ID (e.g. G-XXXXXXXXXX) in Vercel > Project Settings > Environment Variables
+// to enable Google Analytics 4. If unset, no analytics script is injected.
+const gaId = process.env.GA_MEASUREMENT_ID;
+
+// Optional: set SITE_URL, or let Vercel's production URL be used for the sitemap.
+const siteUrl =
+  process.env.SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : undefined);
 
 export default defineConfig({
   title: "advanced-java",
@@ -13,7 +27,7 @@ export default defineConfig({
           next: "下一篇",
         },
         editLink: {
-          pattern: "https://github.com/doocs/advanced-java/edit/main/docs/:path",
+          pattern: "https://github.com/cuongdng/advanced-java/edit/main/docs/:path",
           text: "在 GitHub 编辑",
         },
         nav: [
@@ -32,6 +46,7 @@ export default defineConfig({
             link: "/micro-services/microservices-introduction.md",
           },
           { text: "海量数据处理", link: "/big-data/find-common-urls.md" },
+          { text: "原作者仓库", link: "https://github.com/doocs/advanced-java" },
         ],
         sidebar: [
           {
@@ -463,7 +478,7 @@ export default defineConfig({
           next: "Next page",
         },
         editLink: {
-          pattern: "https://github.com/doocs/advanced-java/edit/main/docs/:path",
+          pattern: "https://github.com/cuongdng/advanced-java/edit/main/docs/:path",
           text: "Edit this page on GitHub",
         },
         nav: [
@@ -482,6 +497,7 @@ export default defineConfig({
             link: "/en/micro-services/microservices-introduction.md",
           },
           { text: "Big Data", link: "/en/big-data/find-common-urls.md" },
+          { text: "Original Repo", link: "https://github.com/doocs/advanced-java" },
         ],
         sidebar: [
           {
@@ -921,33 +937,48 @@ export default defineConfig({
       provider: "local",
     },
     footer: {
-      message: "Released under the CC-BY-SA-4.0 license.",
-      copyright: `Copyright © 2018-${new Date().getFullYear()} <a href="https://github.com/doocs">Doocs</a>`,
+      message:
+        'Original repository: <a href="https://github.com/doocs/advanced-java" target="_blank" rel="noopener">doocs/advanced-java</a> (original content by Zhonghua Shishan / 中华石杉) · Released under CC-BY-SA-4.0.',
+      copyright: `Original Copyright © 2018-${new Date().getFullYear()} <a href="https://github.com/doocs" target="_blank" rel="noopener">Doocs</a>`,
     },
     logo: "/icon.png",
     socialLinks: [
-      { icon: "github", link: "https://github.com/doocs/advanced-java" },
+      {
+        icon: "github",
+        link: "https://github.com/doocs/advanced-java",
+        ariaLabel: "Original repository (doocs/advanced-java)",
+      },
+      {
+        icon: "github",
+        link: "https://github.com/cuongdng/advanced-java",
+        ariaLabel: "English fork (cuongdng/advanced-java)",
+      },
     ],
   },
   head: [
     ["link", { rel: "icon", type: "image/png", href: "/favicon-32x32.png" }],
-    [
-      "script",
-      { async: "", src: "https://www.googletagmanager.com/gtag/js?id=G-GWYHFTEDNE" },
-    ],
-    [
-      "script",
-      {},
-      `window.dataLayer = window.dataLayer || [];
+    ...(gaId
+      ? ([
+          [
+            "script",
+            {
+              async: "",
+              src: `https://www.googletagmanager.com/gtag/js?id=${gaId}`,
+            },
+          ],
+          [
+            "script",
+            {},
+            `window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-GWYHFTEDNE');`,
-    ],
+      gtag('config', '${gaId}');`,
+          ],
+        ] as HeadConfig[])
+      : []),
   ],
   cleanUrls: true,
-  sitemap: {
-    hostname: "https://java.doocs.org",
-  },
+  ...(siteUrl ? { sitemap: { hostname: siteUrl } } : {}),
   vite: {
     build: {
       // Local search index (~860 kB) is lazy-loaded; size is expected for this doc set.

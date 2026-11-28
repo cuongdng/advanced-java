@@ -8,7 +8,7 @@ hero:
   tagline: Doocs 技术社区出品
   actions:
     - theme: alt
-      text: GitHub 首页
+      text: 原作者仓库 (doocs/advanced-java)
       link: https://github.com/doocs/advanced-java
     - theme: brand
       text: 开始学习
