@@ -40,13 +40,13 @@ Let's start with the common use cases for message queues. There are many, but th
 
 Consider this scenario: System A sends data to Systems B, C, and D via direct API calls. What if System E now needs this data too? What if System D no longer needs it? The owner of System A is about to lose their mind...
 
-![mq-1](../../high-concurrency/images/mq-1.png)
+![mq-1](./images/mq-1.png)
 
 In this scenario, System A is tightly coupled to all kinds of other systems. System A produces a critical piece of data that many systems need it to deliver. System A constantly has to worry: what if B, C, D, or E goes down? Should I retry? Should I persist the message? Enough to make your hair turn gray!
 
 With an MQ, System A produces a piece of data and sends it to the MQ; whichever system needs the data consumes it from the MQ on its own. If a new system needs the data, it simply starts consuming from the MQ; if a system no longer needs it, it just unsubscribes. That way, System A doesn't have to care who it's sending data to, doesn't have to maintain that integration code, and doesn't have to worry about whether downstream calls succeed, fail, or time out.
 
-![mq-2](../../high-concurrency/images/mq-2.png)
+![mq-2](./images/mq-2.png)
 
 **Summary**: Through an MQ using the Pub/Sub (publish-subscribe) model, System A is completely decoupled from the other systems.
 
@@ -56,13 +56,13 @@ With an MQ, System A produces a piece of data and sends it to the MQ; whichever 
 
 Consider another scenario: System A receives a request and needs to write to its own local database, plus write to Systems B, C, and D. Its local DB write takes 3ms, while Systems B, C, and D take 300ms, 450ms, and 200ms respectively. The total latency is `3 + 300 + 450 + 200 = 953ms`—nearly 1 second! The user is thinking, "What is this garbage, why is it so painfully slow?!" Waiting around 1 second for a browser request is practically unacceptable.
 
-![mq-3](../../high-concurrency/images/mq-3.png)
+![mq-3](./images/mq-3.png)
 
 At most internet companies, user-facing actions are generally expected to finish within 200ms so the delay feels virtually imperceptible.
 
 If **you use an MQ**, System A sends 3 messages in a row to the MQ, say taking 5ms total. From receiving the request to returning a response to the user, System A's total time is `3 + 5 = 8ms`. To the user, they click a button and get a response in 8ms—awesome! This site is so fast and responsive!
 
-![mq-4](../../high-concurrency/images/mq-4.png)
+![mq-4](./images/mq-4.png)
 
 #### Peak Shaving
 
@@ -72,11 +72,11 @@ A typical MySQL instance tops out around 2k requests per second. At 5k requests 
 
 Yet once the rush hour passes in the afternoon, traffic drops back to a trough—maybe 10k users browsing at the same time, generating only 50 requests per second, putting almost zero load on the system.
 
-![mq-5](../../high-concurrency/images/mq-5.png)
+![mq-5](./images/mq-5.png)
 
 If you use an MQ, those 5k requests per second are written into the MQ, while System A processes at most 2k requests per second (since MySQL can handle at most 2k per second). System A steadily pulls requests from the MQ at 2k per second—never exceeding its max throughput—so even during peak traffic, System A will never crash. Meanwhile, with 5k requests/sec entering the MQ and 2k/sec leaving, hundreds of thousands or even millions of requests build up in the MQ over that 1-hour midday peak.
 
-![mq-6](../../high-concurrency/images/mq-6.png)
+![mq-6](./images/mq-6.png)
 
 This temporary backlog during peak hours is completely fine, because once the peak passes, only 50 requests/sec enter the MQ while System A keeps draining it at 2k requests/sec. As soon as the spike ends, System A quickly clears out all the backlogged messages.
 

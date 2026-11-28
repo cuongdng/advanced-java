@@ -15,7 +15,7 @@ We already covered thread pool isolation; in this section, let's talk about usin
 
 Semaphore-based resource isolation acts purely like a gatekeeper switch. For example, if the semaphore limit for Service A is set to 10, it means at most 10 Tomcat threads are allowed to access Service A simultaneously; any additional requests are rejected immediately, achieving both resource isolation and rate-limiting protection.
 
-![hystrix-semphore](../../high-availability/images/hystrix-semphore.png)
+![hystrix-semphore](./images/hystrix-semphore.png)
 
 ## Differences Between Thread Pools and Semaphores
 
@@ -23,7 +23,7 @@ Thread pool isolation does not directly manage the threads of a web container li
 
 With thread pool isolation, Hystrix uses its own dedicated threads to execute the downstream call; with semaphore isolation, the Tomcat request thread itself directly invokes the dependent service. The semaphore is just a checkpoint: however many permits the semaphore has, that's how many Tomcat threads are allowed through to execute.
 
-![hystrix-semphore-thread-pool](../../high-availability/images/hystrix-semphore-thread-pool.png)
+![hystrix-semphore-thread-pool](./images/hystrix-semphore-thread-pool.png)
 
 **Use Cases**:
 

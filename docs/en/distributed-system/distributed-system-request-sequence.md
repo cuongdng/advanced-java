@@ -18,7 +18,7 @@ First, my general rule of thumb: **design your business logic so that it doesn't
 
 That said, here's an approach we've used in practice. Briefly: first, use Dubbo's **Consistent Hash** load balancing strategy so all requests for a given `order_id` are routed to the exact same provider machine. Then, because that single machine still processes requests concurrently across multiple threads, immediately push requests for the same `order_id` into an **in-memory queue** so they are forcibly serialized and processed in order.
 
-![distributed-system-request-sequence](../../distributed-system/images/distributed-system-request-sequence.png)
+![distributed-system-request-sequence](./images/distributed-system-request-sequence.png)
 
 However, this opens up a whole new can of worms: what if one particular order receives a ton of requests and turns that single machine into a **hotspot**? Solving those cascading issues drags you into an endless chain of complex workarounds... We've been burned by headaches like this before, so what's the real takeaway?
 

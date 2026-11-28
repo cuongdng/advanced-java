@@ -93,6 +93,6 @@ Then, in your `dubbo provider` project, add a dependency on your custom JAR and 
 
 When the provider starts up, it reads `my=com.bingo.MyProtocol` from your JAR and loads your custom `MyProtocol` implementation. That's the basic pattern—you can swap out a huge number of Dubbo's internal components simply by dropping in your own JAR and adding a line of configuration.
 
-![dubbo-spi](../../distributed-system/images/dubbo-spi.png)
+![dubbo-spi](./images/dubbo-spi.png)
 
 Dubbo exposes tons of extension points like this. Whenever you want to extend something, just package a JAR, have your consumer or provider project depend on it, place a file named after the target interface in the designated directory inside your JAR with `key=ImplementationClass`, and reference that key in the corresponding component config (like `<dubbo:protocol>`) to plug in your own implementation.

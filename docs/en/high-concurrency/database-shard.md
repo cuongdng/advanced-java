@@ -92,11 +92,11 @@ Generally speaking, either option works fine, though personally I recommend Shar
 
 **Horizontal sharding** means spreading the rows of a single table across multiple tables in multiple databases. Every database has the exact same table schema, except each table holds a different subset of rows—and the union of all those tables equals the complete dataset. The point of horizontal sharding is to distribute data evenly across more databases so multiple DBs can handle higher concurrency and scale out storage capacity.
 
-![database-split-horizon](../../high-concurrency/images/database-split-horizon.png)
+![database-split-horizon](./images/database-split-horizon.png)
 
 **Vertical sharding** means **splitting a table with lots of columns into multiple tables—or even across multiple databases**. Each table/database has a different schema containing a subset of the columns. Typically, you **put the smaller set of frequently accessed columns into one table** and **the larger set of rarely accessed columns into another table**. Why? Because databases have buffer/cache pools: the fewer columns in those hot rows, the more rows fit into memory cache, which gives you much better performance. This is most commonly done at the table level.
 
-![database-split-vertically](../../high-concurrency/images/database-split-vertically.png)
+![database-split-vertically](./images/database-split-vertically.png)
 
 This is actually super common—you don't even need me to tell you, lots of you have probably done it yourselves: splitting one huge table into an `orders` table, an `order_payment` table, and an `order_items` table.
 

@@ -12,7 +12,7 @@ Along the way, we'll also uncover several other core and important features of H
 
 Here is the complete 8-step flowchart, and I'll break down each step in detail. Following along with this diagram will make the whole flow crystal clear.
 
-![hystrix-process](../../high-availability/images/new-hystrix-process.jpg)
+![hystrix-process](./images/new-hystrix-process.jpg)
 
 ## Step 1: Create a Command
 

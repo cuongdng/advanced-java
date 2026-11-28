@@ -20,11 +20,11 @@ Let's look at two classic scenarios where ordering breaks:
 
 -   **RabbitMQ**: One queue, multiple consumers. Suppose the producer sends `data1`, `data2`, `data3` in order into a single RabbitMQ queue. Three consumers each pull one message. Consumer 2 finishes first and writes `data2` to the database, followed by `data1` and `data3`. Clearly out of order!
 
-![rabbitmq-order-01](../../high-concurrency/images/rabbitmq-order-01.png)
+![rabbitmq-order-01](./images/rabbitmq-order-01.png)
 
 -   **Kafka**: Suppose we create a topic with three partitions. When publishing, the producer can specify a key—say, an order ID—so all messages for that order are deterministically routed to the same partition, and messages *within* that partition are strictly ordered.<br>When the consumer pulls messages from the partition, they arrive in order too. So far, so good—no disorder yet. Next, however, the consumer might spin up **multiple threads to process messages concurrently** (because single-threaded processing at tens of milliseconds per message only gives tens of messages per second—way too slow). As soon as multiple threads run concurrently, the processing order gets scrambled!
 
-![kafka-order-01](../../high-concurrency/images/kafka-order-01.png)
+![kafka-order-01](./images/kafka-order-01.png)
 
 ### Solutions
 
@@ -32,7 +32,7 @@ Let's look at two classic scenarios where ordering breaks:
 
 Split into multiple queues, with **one consumer per queue**. Sure, it means creating more queues and is a bit more hassle—and if you want higher throughput, you can still use multiple threads *inside* the consumer.
 
-![rabbitmq-order-02](../../high-concurrency/images/rabbitmq-order-02.png)
+![rabbitmq-order-02](./images/rabbitmq-order-02.png)
 
 Alternatively, keep one queue with one consumer, and inside that consumer use in-memory queues to serialize work before dispatching to underlying worker threads.
 
@@ -43,4 +43,4 @@ Specifically, the single consumer doesn't process messages directly; instead, it
 -   One topic, one partition, one consumer, single-threaded consumption inside—though single-threaded throughput is usually way too low, so people rarely do this.
 -   Create `N` in-memory queues in the consumer, route messages with the same key to the same in-memory queue, and assign `N` worker threads where each thread exclusively consumes from one in-memory queue. That preserves ordering while keeping concurrency high.
 
-![kafka-order-02](../../high-concurrency/images/kafka-order-02.png)
+![kafka-order-02](./images/kafka-order-02.png)

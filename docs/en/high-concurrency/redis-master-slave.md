@@ -2,7 +2,7 @@
 
 A single Redis instance can handle anywhere from ten thousand to several tens of thousands of QPS. For caching, it's typically used to support **high-concurrency reads**. That's why we structure it as a master-slave architecture: one master and multiple slaves. The master handles writes and replicates data to the slave nodes, while the slave nodes handle reads. All **read requests go exclusively to the slave nodes**. That also makes it effortless to scale horizontally and **support high-concurrency reads**.
 
-![Redis-master-slave](../../high-concurrency/images/redis-master-slave.png)
+![Redis-master-slave](./images/redis-master-slave.png)
 
 Redis replication -> Master-slave architecture -> Read-write separation -> Horizontal scaling for high-concurrency reads
 
@@ -25,7 +25,7 @@ When a slave node starts up, it sends a `PSYNC` command to the master node.
 
 If this is the first time the slave node connects to the master node, it triggers a `full resynchronization`. The master spawns a background thread to start generating an `RDB` snapshot file, while buffering all new write commands received from clients in memory. Once the `RDB` file is generated, the master sends the `RDB` to the slave. The slave first **writes it to local disk and then loads it from local disk into memory**, after which the master sends the buffered write commands from memory to the slave, and the slave replays them to sync up. If a slave node drops its connection to the master due to a network glitch, it automatically reconnects, and after reconnecting the master only replicates the missing portion of data to the slave.
 
-![Redis-master-slave-replication](../../high-concurrency/images/redis-master-slave-replication.png)
+![Redis-master-slave-replication](./images/redis-master-slave-replication.png)
 
 ### Resumable Master-Slave Replication
 
@@ -56,7 +56,7 @@ When a slave node starts up, it saves the master node's info locally—including
 
 Inside the slave node, a scheduled task runs every second to check whether there is a new master node to connect to and replicate from. If found, it opens a socket network connection to the master node. Then the slave sends a `PING` command to the master. If the master has `requirepass` configured, the slave must send the `masterauth` password for authentication. The master performs a **full replication on the first sync**, sending all data to the slave node. Afterward, the master continuously replicates incoming write commands to the slave asynchronously.
 
-![Redis-master-slave-replication-detail](../../high-concurrency/images/redis-master-slave-replication-detail.png)
+![Redis-master-slave-replication-detail](./images/redis-master-slave-replication-detail.png)
 
 ### Full Replication
 

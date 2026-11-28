@@ -24,7 +24,7 @@ In a large distributed system—or in modern microservices parlance, **a distrib
 
 So in a Dubbo-based distributed system, you need to automatically log calls between services and automatically **generate the service dependency graph and call chains**, visualizing them as a diagram so engineers can actually see what's going on.
 
-![dubbo-service-invoke-road](../../distributed-system/images/dubbo-service-invoke-road.png)
+![dubbo-service-invoke-road](./images/dubbo-service-invoke-road.png)
 
 #### 2. Service Traffic & Latency Statistics
 

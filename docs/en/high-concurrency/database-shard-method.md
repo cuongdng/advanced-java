@@ -26,7 +26,7 @@ Run a quick verification, everything checks out, awesome! Everyone stretches, ad
 
 Of course, this approach is pretty basic—anyone can do it. Let's look at a much more sophisticated approach.
 
-![database-shard-method-1](../../high-concurrency/images/database-shard-method-1.png)
+![database-shard-method-1](./images/database-shard-method-1.png)
 
 ### Dual-Write Migration
 
@@ -40,4 +40,4 @@ After one full pass of backfilling, there could still be some inconsistencies. S
 
 Once the data is completely consistent, you're golden! You deploy a new release whose code reads and writes *only* against the sharded databases and tables, and just like that you've switched over cleanly—without hours of downtime. Very smooth. That's pretty much how serious production data migrations are done nowadays.
 
-![database-shard-method-2](../../high-concurrency/images/database-shard-method-2.png)
+![database-shard-method-2](./images/database-shard-method-2.png)

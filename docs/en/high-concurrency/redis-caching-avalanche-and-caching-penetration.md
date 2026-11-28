@@ -16,7 +16,7 @@ Suppose System A gets 5,000 requests per second at peak every day. Normally, the
 
 That is a **cache avalanche**.
 
-![redis-caching-avalanche](../../high-concurrency/images/redis-caching-avalanche.png)
+![redis-caching-avalanche](./images/redis-caching-avalanche.png)
 
 About three years ago, a well-known Chinese internet company suffered a caching incident that triggered a cache avalanche, bringing down all backend systems. The outage lasted from the afternoon until 3 or 4 AM the next morning and cost the company tens of millions of RMB.
 
@@ -26,7 +26,7 @@ Here is the before/during/after playbook for handling a cache avalanche:
 -   **During**: Local `Ehcache` caching + `Hystrix` rate limiting & service degradation, to keep MySQL from getting killed.
 -   **After**: Redis persistence, so once Redis restarts, it automatically loads data from disk and rapidly warms the cache back up.
 
-![redis-caching-avalanche-solution](../../high-concurrency/images/redis-caching-avalanche-solution.png)
+![redis-caching-avalanche-solution](./images/redis-caching-avalanche-solution.png)
 
 When a user sends a request, System A first checks local `Ehcache`; if it misses there, it checks Redis. If neither `Ehcache` nor Redis has it, it queries the database and writes the result into both `Ehcache` and Redis.
 
@@ -46,7 +46,7 @@ For those 4,000 malicious requests, nothing exists in the cache—and every time
 
 For example, suppose database IDs start at 1, and a hacker sends requests where all the IDs are negative numbers. They won't be in the cache, so every request **treats the cache as invisible** and goes straight to the database. This kind of malicious cache-penetration attack will kill your database outright.
 
-![redis-caching-penetration](../../high-concurrency/images/redis-caching-penetration.png)
+![redis-caching-penetration](./images/redis-caching-penetration.png)
 
 The fix is simple: whenever System A queries the database and finds nothing, write an empty placeholder value into the cache—like `set -999 UNKNOWN`—and give it a short TTL. That way, the next time the same key comes in before the cache entry expires, it gets served straight from the cache.
 
@@ -57,7 +57,7 @@ Of course, if the hacker uses a *different* negative ID on every single request,
 
 Using a Bloom filter acts as an effective first-pass gatekeeper on incoming requests, preventing query overload caused by non-existent data.
 
-![redis-caching-avoid-penetration](../../high-concurrency/images/redis-caching-avoid-penetration.png)
+![redis-caching-avoid-penetration](./images/redis-caching-avoid-penetration.png)
 
 ### Cache Breakdown (Hotspot Invalid)
 

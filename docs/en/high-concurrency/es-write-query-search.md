@@ -19,7 +19,7 @@ ES is basically a black box to you, right? All you can do is call ES's APIs to r
 -   The `primary shard` on that node processes the write and then replicates the data to all its `replica shards` on `replica nodes`.
 -   Once the `coordinating node` sees that both the `primary node` and all `replica nodes` have succeeded, it returns the response to the client.
 
-![es-write](../../high-concurrency/images/es-write.png)
+![es-write](./images/es-write.png)
 
 ### How ES Reads Data (Get by ID)
 
@@ -51,7 +51,7 @@ You search for the keyword `java` to find all documents containing `java`. ES re
 
 ### Under the Hood of Writes
 
-![es-write-detail](../../high-concurrency/images/es-write-detail.png)
+![es-write-detail](./images/es-write-detail.png)
 
 First, incoming data is written to an in-memory `buffer`—while sitting in the buffer, it is *not* searchable yet—and simultaneously appended to the `translog` file.
 

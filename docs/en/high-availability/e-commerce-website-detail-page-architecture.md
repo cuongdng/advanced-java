@@ -4,7 +4,7 @@
 
 Small e-commerce websites typically render pages using full page staticization. All product information is stored in the database, and a page staticization system populates that data into static templates to generate static HTML pages, which are then pushed to Nginx servers. When a user browses the site, Nginx grabs an already-generated static HTML page and returns it directly, with zero business logic execution involved.
 
-![e-commerce-website-detail-page-architecture-1](../../high-availability/images/e-commerce-website-detail-page-architecture-1.png)
+![e-commerce-website-detail-page-architecture-1](./images/e-commerce-website-detail-page-architecture-1.png)
 
 Here is a simple demo of such a page template:
 
@@ -30,7 +30,7 @@ In the product detail page architecture of a large e-commerce website, whenever 
 
 When a user browses a product page, Nginx dynamically renders the locally cached data into a local HTML template and returns it to the user.
 
-![e-commerce-website-detail-page-architecture-2](../../high-availability/images/e-commerce-website-detail-page-architecture-2.png)
+![e-commerce-website-detail-page-architecture-2](./images/e-commerce-website-detail-page-architecture-2.png)
 
 Although it's not quite as fast as serving a pre-built static HTML file directly, because the data lives in local cache, it's still very fast—the only overhead is dynamically rendering an HTML template. And if the HTML template changes, there's no need to re-staticize every page or send any network requests; you just render the data into the updated local HTML template and return the response.
 

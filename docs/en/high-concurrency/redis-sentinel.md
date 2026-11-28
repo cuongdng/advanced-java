@@ -67,7 +67,7 @@ Failover can lead to data loss in two situations:
 
 Because `master -> slave` replication is asynchronous, some data may not yet have been replicated to any slave when the master dies, resulting in the loss of that data.
 
-![async-replication-data-lose-case](../../high-concurrency/images/async-replication-data-lose-case.png)
+![async-replication-data-lose-case](./images/async-replication-data-lose-case.png)
 
 -   **Data loss due to split-brain**
 
@@ -75,7 +75,7 @@ Split-brain happens when the machine running a master suddenly **gets partitione
 
 Even though a slave has been promoted to master, clients might not have switched over to the new master yet and may still be writing data to the old master. When the old master reconnects, it gets demoted and attached as a slave to the new master—meaning its own data is wiped and replaced by replicating from the new master. Since the new master never received those late client writes, that data is lost.
 
-![Redis-cluster-split-brain](../../high-concurrency/images/redis-cluster-split-brain.png)
+![Redis-cluster-split-brain](./images/redis-cluster-split-brain.png)
 
 ### How to Mitigate Data Loss
 

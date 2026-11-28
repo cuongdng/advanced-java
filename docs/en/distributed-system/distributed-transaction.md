@@ -33,7 +33,7 @@ Direct cross-database connections to another service's DB are strictly forbidden
 
 If you need to modify data owned by another service, you *must* go through **that service's API**—never access another service's database directly.
 
-![distributed-transacion-XA](../../distributed-system/images/distributed-transaction-XA.png)
+![distributed-transacion-XA](./images/distributed-transaction-XA.png)
 
 ### TCC
 
@@ -51,7 +51,7 @@ It also works best when each participating operation executes quickly.
 
 Still, avoid TCC unless you truly need it—hand-writing rollback and compensation paths for every branch is brutal to maintain.
 
-![distributed-transacion-TCC](../../distributed-system/images/distributed-transaction-TCC.png)
+![distributed-transacion-TCC](./images/distributed-transaction-TCC.png)
 
 ### Saga
 
@@ -99,7 +99,7 @@ Here's roughly how it works:
 
 The biggest drawback of this approach is **heavy reliance on database message tables to manage transaction state**—how do you scale that under high concurrency? For that reason, it's rarely used in high-throughput systems.
 
-![distributed-transaction-local-message-table](../../distributed-system/images/distributed-transaction-local-message-table.png)
+![distributed-transaction-local-message-table](./images/distributed-transaction-local-message-table.png)
 
 ### Reliable Message Eventual Consistency
 
@@ -114,7 +114,7 @@ Here's the flow:
 5. What if System B's local transaction fails? Retry automatically until it succeeds! If it still cannot succeed after retries, either trigger compensating rollbacks for critical financial workflows (e.g., System B rolls back locally and notifies System A to compensate), or fire an alert for manual intervention and reconciliation;
 6. This pattern works very well in practice and is widely adopted across Chinese internet companies—either directly via RocketMQ's built-in transaction support, or by wrapping similar logic on top of ActiveMQ/RabbitMQ.
 
-![distributed-transaction-reliable-message](../../distributed-system/images/distributed-transaction-reliable-message.png)
+![distributed-transaction-reliable-message](./images/distributed-transaction-reliable-message.png)
 
 ### Best-Effort Notification
 

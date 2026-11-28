@@ -26,7 +26,7 @@ You can scale horizontally by configuring database sequences or table `auto_incr
 
 For example, suppose you have 8 service nodes (or DB instances), each generating IDs with a different starting offset and incrementing by a fixed step size of 8.
 
-![database-id-sequence-step](../../high-concurrency/images/database-id-sequence-step.png)
+![database-id-sequence-step](./images/database-id-sequence-step.png)
 
 **When it fits**: When you just need to prevent duplicate IDs, this is fairly simple to implement and can meet performance goals. However, the number of nodes and the step size are fixed upfront—if you ever need to add more ID-generating nodes later, it becomes really awkward to change.
 

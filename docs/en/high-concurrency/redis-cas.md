@@ -14,7 +14,7 @@ Moreover, Redis naturally has a built-in CAS-style optimistic locking mechanism 
 
 At a given moment, multiple system instances all try to update the same key. You can implement a distributed lock using ZooKeeper: each instance acquires the distributed lock from ZooKeeper first, ensuring that at any moment only one system instance can operate on that key, while nobody else is allowed to read or write it.
 
-![zookeeper-distributed-lock](../../high-concurrency/images/zookeeper-distributed-lock.png)
+![zookeeper-distributed-lock](./images/zookeeper-distributed-lock.png)
 
 Everything you write to the cache originally comes from MySQL and gets written to MySQL as well. Whenever you write to MySQL, store a timestamp alongside it; whenever you query from MySQL, fetch that timestamp too.
 

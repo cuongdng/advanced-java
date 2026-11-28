@@ -92,7 +92,7 @@ Sentinel exposes HTTP APIs for querying live monitoring data, including call-cha
 
 The Sentinel Dashboard provides machine discovery, rule configuration, real-time monitoring charts, and call-chain inspection out of the box—making observability and rule management effortless.
 
-![Sentinel-Dashboard](../../high-availability/images/Sentinel-Dashboard.jpg)
+![Sentinel-Dashboard](./images/Sentinel-Dashboard.jpg)
 
 ### 5. Ecosystem
 

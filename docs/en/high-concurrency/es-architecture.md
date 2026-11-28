@@ -38,7 +38,7 @@ Next, an index can be split into multiple `shards`, each storing a portion of th
 
 Furthermore, each shard's data has multiple backups: every shard has one `primary shard` that handles writes, plus one or more `replica shards`. After a `primary shard` writes data, it replicates that data to its `replica shards`.
 
-![es-cluster](../../high-concurrency/images/es-cluster.png)
+![es-cluster](./images/es-cluster.png)
 
 With this replica scheme, every shard's data has redundant copies. If one machine goes down, no big deal—other copies of the data are still alive on other machines. Instant high availability!
 

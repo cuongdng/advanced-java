@@ -18,7 +18,7 @@ Honestly, there is no silver bullet for ES performance tuning. What do I mean? *
 
 All data you write into ES ends up in disk files, and **when you query**, the OS automatically caches those disk files into the `filesystem cache` (OS page cache).
 
-![es-search-process](../../high-concurrency/images/es-search-process.png)
+![es-search-process](./images/es-search-process.png)
 
 ES relies *heavily* on the underlying `filesystem cache`. If you give the `filesystem cache` enough RAM to hold all your `idx segment files` (index data files), practically every search hits pure memory—and performance will be blazing fast.
 

@@ -114,6 +114,6 @@ public String getProductInfos(String productIds) {
 
 Now let's step back and look at how Hystrix's thread pool technology achieves resource isolation.
 
-![hystrix-thread-pool-isolation](../../high-availability/images/hystrix-thread-pool-isolation.png)
+![hystrix-thread-pool-isolation](./images/hystrix-thread-pool-isolation.png)
 
 When caches starting from Nginx are all invalidated, Nginx goes through the Cache Service to call the Product Service. By default, the thread pool size in the Cache Service is 10, so at most 10 threads will ever call the Product Service API. Even if the Product Service API goes down or hangs, at most those 10 threads get stuck waiting on the Product Service—all the other Tomcat threads in the Cache Service remain free to call other services and handle other requests.

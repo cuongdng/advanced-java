@@ -14,7 +14,7 @@ Next, the interviewer will dig deeper into the underlying mechanics. A natural f
 
 **Serialization** is the process of converting data structures or objects into a binary byte stream, while **deserialization** is the reverse process of reconstructing data structures or objects from that binary byte stream.
 
-![serialize-deserialize](../../distributed-system/images/serialize-deserialize.png)
+![serialize-deserialize](./images/serialize-deserialize.png)
 
 ### Communication Protocols Supported by Dubbo
 
@@ -26,11 +26,11 @@ To support high concurrency—say, you only have a few provider machines, while 
 
 Put simply, a **persistent (long-lived) connection** lets you keep sending requests continuously once the TCP connection is established, without reconnecting every time.
 
-![dubbo-keep-connection](../../distributed-system/images/dubbo-keep-connection.png)
+![dubbo-keep-connection](./images/dubbo-keep-connection.png)
 
 By contrast, a **short-lived connection** has to establish a fresh connection before every single request.
 
-![dubbo-not-keep-connection](../../distributed-system/images/dubbo-not-keep-connection.png)
+![dubbo-not-keep-connection](./images/dubbo-not-keep-connection.png)
 
 -   **RMI protocol (`rmi://`)**
 

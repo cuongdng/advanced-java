@@ -39,7 +39,7 @@ So when you're facing massive concurrency on top of complex business workflows, 
 -   Read-Write Separation
 -   Elasticsearch
 
-![high-concurrency-system-design](../../high-concurrency/images/high-concurrency-system-design.png)
+![high-concurrency-system-design](./images/high-concurrency-system-design.png)
 
 ### Service / System Decomposition
 

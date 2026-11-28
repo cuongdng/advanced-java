@@ -35,7 +35,7 @@ There are two ways to maintain cluster metadata: centralized storage and the Gos
 
 **Centralized** maintenance stores cluster metadata (node info, failures, etc.) in a single centralized location. A classic example of centralized metadata storage is Apache `Storm` in the big-data world—a distributed real-time stream computation engine whose centralized metadata structure relies on ZooKeeper (a distributed coordination middleware) to store and maintain all metadata.
 
-![zookeeper-centralized-storage](../../high-concurrency/images/zookeeper-centralized-storage.png)
+![zookeeper-centralized-storage](./images/zookeeper-centralized-storage.png)
 
 Redis maintains cluster metadata the other way—via the `gossip` protocol. Every node keeps a copy of the metadata; whenever metadata changes on one node, it continuously propagates the updates to other nodes so they update their metadata too.
 

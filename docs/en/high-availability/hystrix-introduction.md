@@ -36,7 +36,7 @@ Suppose we have a distributed system where Service A depends on Service B, and S
 
 Normally, calling Service C takes only 20 ms. Now imagine Service C runs into trouble—maybe high latency, or it goes down—so each thread hangs for around 2 seconds. All 40 threads get stuck. As new requests keep pouring in, other threads also get assigned to call Service C and get stuck as well. Pretty soon, Service B's thread pool is completely exhausted; it can no longer accept new requests, and might even crash under the load of tons of blocked threads. Inevitably, that impact spreads upstream to Service A, taking Service A down too.
 
-![service-invoke-road](../../high-availability/images/service-invoke-road.png)
+![service-invoke-road](./images/service-invoke-road.png)
 
 Hystrix can enforce resource isolation here—for instance, restricting Service B to at most 40 threads for calling Service C. Even when all 40 of those threads are hung, the remaining 60 threads can still work normally, ensuring the entire system doesn't get dragged down.
 

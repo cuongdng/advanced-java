@@ -10,7 +10,7 @@ The benefit is clear: we avoid executing the exact same command repeatedly withi
 
 For example, suppose within one request context we query data for `productId = 1`. The first time, it misses the cache, calls the Product Service to fetch the latest data, returns it, and caches it in memory. Any subsequent request for `productId = 1` within that same request context grabs it straight from the cache.
 
-![hystrix-request-cache](../../high-availability/images/hystrix-request-cache.png)
+![hystrix-request-cache](./images/hystrix-request-cache.png)
 
 Both `HystrixCommand` and `HystrixObservableCommand` allow you to specify a cache key. Hystrix will then automatically cache the result, and subsequent calls with the same key inside the same request context will hit that cache directly.
 

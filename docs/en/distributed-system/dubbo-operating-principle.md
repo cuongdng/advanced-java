@@ -36,7 +36,7 @@ When talking about Dubbo, the interviewer naturally starts with its core princip
 -   **Step 3**: The consumer invokes the provider directly.
 -   **Step 4**: Both the consumer and provider asynchronously report metrics to the monitoring center.
 
-![dubbo-operating-principle](../../distributed-system/images/dubbo-operating-principle.png)
+![dubbo-operating-principle](./images/dubbo-operating-principle.png)
 
 ### Can Services Still Communicate If the Registry Goes Down?
 

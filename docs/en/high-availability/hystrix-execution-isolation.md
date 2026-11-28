@@ -96,7 +96,7 @@ HystrixThreadPoolProperties.Setter().withCoreSize(int value);
 
 If all 10 threads in the pool are busy and none are idle to take new work, incoming requests first enter a wait queue. Once that queue fills up, any further requests are immediately rejected and sent to the fallback degradation logic for a fast return.
 
-![hystrix-thread-pool-queue](../../high-availability/images/hystrix-thread-pool-queue.png)
+![hystrix-thread-pool-queue](./images/hystrix-thread-pool-queue.png)
 
 This sets the rejection threshold for when the queue is considered full. Because `maxQueueSize` cannot be hot-reloaded dynamically, Hystrix provides this property so you can change the effective max queue size on the fly.
 

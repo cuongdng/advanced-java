@@ -4,7 +4,7 @@
 
 The Hystrix circuit breaker has three states: `Closed`, `Open`, and `Half-Open`. The transitions between these three states work as follows:
 
-![image-20191104211642271](../../high-availability/images/hystrix-circuit-breaker-state-machine.png)
+![image-20191104211642271](./images/hystrix-circuit-breaker-state-machine.png)
 
 1. `Closed` (circuit breaker closed): Downstream requests pass through normally.
 1. `Open` (circuit breaker open): Blocks calls to the downstream service and routes directly to fallback logic.

@@ -30,7 +30,7 @@ Standalone mode is demo-grade—just something you spin up locally to play aroun
 
 Ordinary cluster mode means running multiple RabbitMQ instances across multiple machines—one per machine. A **queue you create lives on only one RabbitMQ instance**, though every instance syncs the queue's metadata (think of metadata as the queue's configuration info, which tells any node where the queue actually resides). When a consumer connects to a different instance to consume messages, that instance pulls the data over from the instance hosting the queue.
 
-![mq-7](../../high-concurrency/images/mq-7.png)
+![mq-7](./images/mq-7.png)
 
 This approach is pretty awkward and not great—it's **not truly distributed**, just a plain cluster. Either consumers connect to a random instance and incur **cross-node data-pull overhead**, or they always connect to the instance hosting the queue, creating a **single-instance performance bottleneck**.
 
@@ -44,7 +44,7 @@ So this setup is awkward—there's **no real high availability**. **Its main pur
 
 This mode used to be RabbitMQ's so-called high-availability mode. Unlike ordinary cluster mode, in mirrored cluster mode any queue you create—both its metadata and all messages inside it—**exists across multiple instances**. That is, every RabbitMQ node holds a **complete mirror** of the queue containing all of its data. Every time you publish a message to the queue, it automatically **syncs the message** to the queue on the other instances.
 
-![mq-8](../../high-concurrency/images/mq-8.png)
+![mq-8](./images/mq-8.png)
 
 So **how do you enable mirrored cluster mode**? It's pretty simple. RabbitMQ has a nice management console where you add a policy—a **mirrored cluster policy**—specifying whether data should sync to all nodes or a specific number of nodes. Any queue created with that policy automatically syncs its data to the other nodes.
 
@@ -91,11 +91,11 @@ Before Kafka 0.8, there was no HA mechanism at all: if any broker went down, the
 
 For example, suppose we created a topic with 3 partitions across three machines. If the second machine crashed, 1/3 of that topic's data was gone, so high availability simply didn't exist.
 
-![kafka-before](../../high-concurrency/images/kafka-before.png)
+![kafka-before](./images/kafka-before.png)
 
 Since Kafka 0.8, Kafka has provided an HA mechanism via **replicas**. Each partition's data is synced to other machines to form multiple replicas. Among all replicas for a partition, one is elected as the **leader**, and both producers and consumers interact exclusively with that leader; the remaining replicas are **followers**. On writes, the leader handles replicating data to all followers; on reads, consumers read directly from the leader. Why only read/write the leader? Simple: **if you allowed arbitrary reads/writes on every follower, you'd have to worry about data consistency**, which explodes system complexity and makes bugs far more likely. Kafka evenly distributes a partition's replicas across different machines to maximize fault tolerance.
 
-![kafka-after](../../high-concurrency/images/kafka-after.png)
+![kafka-after](./images/kafka-after.png)
 
 With this setup, you get true **high availability**: if a broker goes down, no worries—the partitions on that broker have replicas on other machines. If the downed broker hosted the leader for a partition, a new leader is **re-elected** from the followers, and everyone keeps reading from and writing to the new leader. That's high availability.
 

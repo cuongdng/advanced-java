@@ -2,7 +2,7 @@
 
 Earlier we covered Hystrix's Request Cache, graceful fallback degradation, and fast circuit breaking. In this section, let's take a closer look at Hystrix thread pool isolation and endpoint rate limiting.
 
-![hystrix-process](../../high-availability/images/hystrix-process.png)
+![hystrix-process](./images/hystrix-process.png)
 
 By checking whether the thread pool or semaphore is full, Hystrix immediately rejects any request exceeding capacity and sends it to the fallback—thereby achieving rate limiting.
 

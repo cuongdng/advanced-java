@@ -37,7 +37,7 @@ Deleting rather than updating the cache is really just lazy evaluation—don't r
 
 The problem: You update the database first, then delete the cache. If deleting the cache fails, the database ends up with the new data while the cache still holds the old data—causing data inconsistency.
 
-![redis-junior-inconsistent](../../high-concurrency/images/redis-junior-inconsistent.png)
+![redis-junior-inconsistent](./images/redis-junior-inconsistent.png)
 
 **Approach 1**: Delete the cache first, then update the database. If updating the database fails, the database still holds the old data and the cache is empty, so there is no inconsistency—the next read misses the cache, reads the old data from the database, and repopulates the cache.
 

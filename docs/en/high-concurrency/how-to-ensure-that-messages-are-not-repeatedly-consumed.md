@@ -24,7 +24,7 @@ Suppose messages 1, 2, and 3 enter Kafka in sequence, and Kafka assigns each an 
 
 Note: Newer versions of Kafka have moved offset storage out of ZooKeeper into Kafka brokers themselves, using an internal topic named `__consumer_offsets`.
 
-![mq-10](../../high-concurrency/images/mq-10.png)
+![mq-10](./images/mq-10.png)
 
 If your consumer's job is to take each message and insert a row into the database, you might end up inserting messages 1 and 2 into the database twice—now your data is wrong.
 
@@ -45,6 +45,6 @@ Ultimately, it depends on your business logic, so here are a few common approach
 -   If neither of those applies, make it a bit more explicit: have the producer attach a globally unique ID (like an order ID) to every message. When the consumer receives a message, look up that ID in Redis first—has it been consumed before? If not, process the message and write the ID to Redis. If it *has* been consumed, skip it so the same message isn't processed twice.
 -   Use a database unique constraint (unique key) to prevent duplicate rows from being inserted. Because of the unique key constraint, a duplicate insert throws an error instead of polluting the database with dirty data.
 
-![mq-11](../../high-concurrency/images/mq-11.png)
+![mq-11](./images/mq-11.png)
 
 Of course, how you ensure idempotent MQ consumption in real-world systems always needs to be tailored to the specific business scenario.

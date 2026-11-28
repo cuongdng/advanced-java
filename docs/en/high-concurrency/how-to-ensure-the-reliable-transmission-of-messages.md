@@ -16,7 +16,7 @@ Message loss can happen at three stages: the producer, the MQ itself, or the con
 
 ### RabbitMQ
 
-![rabbitmq-message-lose](../../high-concurrency/images/rabbitmq-message-lose.png)
+![rabbitmq-message-lose](./images/rabbitmq-message-lose.png)
 
 #### Producer Loses Messages
 
@@ -136,7 +136,7 @@ To prevent this, you must use RabbitMQ's manual `ack` mechanism: disable auto-ac
 
 > To guarantee reliable delivery from queue to consumer, RabbitMQ provides a message acknowledgment mechanism. When consuming from a queue, the consumer can set `noAck=false` (i.e., `autoAck=false`), telling RabbitMQ to wait for an explicit `ack` signal before removing the message from memory (and disk, if persistent). Otherwise, RabbitMQ deletes the message immediately upon delivery.
 
-![rabbitmq-message-lose-solution](../../high-concurrency/images/rabbitmq-message-lose-solution.png)
+![rabbitmq-message-lose-solution](./images/rabbitmq-message-lose-solution.png)
 
 ### Kafka
 

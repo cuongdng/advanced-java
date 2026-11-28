@@ -4,7 +4,7 @@ Some engineers come from traditional industries or outsourcing projects, where t
 
 A distributed business system simply means taking a large monolithic Java application and splitting it into **multiple subsystems** that call one another to form a cohesive whole. Suppose you previously built an OA (Office Automation) system containing an authorization module, an employee module, a leave-request module, and a finance module—all in a single project, where modules called each other directly and everything was deployed on one machine. Now, if you split it up, you get 4 separate systems—an authorization system, an employee system, a leave system, and a finance system—4 separate projects deployed on 4 different machines. When a request comes in, the employee system calls the authorization system, the leave system, and the finance system. Each of the 4 systems completes its own piece of work, and only after all 4 finish is the request considered complete.
 
-![simple-distributed-system-oa](../../distributed-system/images/simple-distributed-system-oa.png)
+![simple-distributed-system-oa](./images/simple-distributed-system-oa.png)
 
 > Spring Cloud has gained a lot of momentum and popularity in recent years, though it's still catching on in many places while Dubbo remains widely adopted in production. That's why we'll focus primarily on Dubbo here.
 

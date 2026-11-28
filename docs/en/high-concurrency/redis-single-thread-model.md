@@ -41,7 +41,7 @@ Multiple sockets may concurrently trigger different operations, with each operat
 
 Let's walk through a single communication cycle between a client and Redis:
 
-![Redis-single-thread-model](../../high-concurrency/images/redis-single-thread-model.png)
+![Redis-single-thread-model](./images/redis-single-thread-model.png)
 
 Understand that communication happens over sockets—if you're fuzzy on this, go brush up on socket network programming first.
 

@@ -45,7 +45,7 @@ The registry stores service registration info in a nested `Map` structured as fo
 
 The outer `Map`'s key is the application name (e.g., `SERVICE-PROVIDER` in our demo), and the inner `Map`'s key is the instance ID (e.g., `mghio-mbp:service-provider:9999`), allowing one application to have multiple instances. The main call flow is shown below:
 
-![eureka-server-register-sequence-chart.png](../../micro-services/images/eureka-server-register-sequence-chart.png)
+![eureka-server-register-sequence-chart.png](./images/eureka-server-register-sequence-chart.png)
 
 ### Renew
 
@@ -55,7 +55,7 @@ Renewal (heartbeat) is periodically invoked by the service provider (e.g., `serv
 
 Inside `PeerAwareInstanceRegistryImpl.renew`, the steps closely mirror registration: it first updates the lease status on the current `Eureka Server` node, and once renewal succeeds, asynchronously replicates the updated state to peer `Eureka Server` nodes. The sequence flow is shown below:
 
-![eureka-server-renew-sequence-chart.png](../../micro-services/images/eureka-server-renew-sequence-chart.png)
+![eureka-server-renew-sequence-chart.png](./images/eureka-server-renew-sequence-chart.png)
 
 ### Cancel
 
@@ -65,13 +65,13 @@ When a service provider (e.g., `service-provider`) shuts down, it sends a reques
 
 Inside `PeerAwareInstanceRegistryImpl.cancel`, the flow again mirrors registration: it removes the instance from the current `Eureka Server` node and then asynchronously replicates the cancellation to peer `Eureka Server` nodes. The call flow is shown below:
 
-![eureka-server-cancellease-sequence-chart.png](../../micro-services/images/eureka-server-cancellease-sequence-chart.png)
+![eureka-server-cancellease-sequence-chart.png](./images/eureka-server-cancellease-sequence-chart.png)
 
 ### Eviction
 
 Upon startup, `Eureka Server` launches a daemon timer thread `evictionTimer` that periodically (every `60` seconds by default) scans registered instances for expiration. An instance is considered expired if it has not sent a `Renew` within the lease expiration window—`90` seconds by default. In other words, if a registered service fails to renew its lease within `90` seconds, `Eureka Server` evicts it from the registry. You can customize the expiration duration via `eureka.instance.leaseExpirationDurationInSeconds` and the eviction scan interval via `eureka.server.evictionIntervalTimerInMs`. The main call flow is shown below:
 
-![eureka-server-evict-sequence-chart.png](../../micro-services/images/eureka-server-evict-sequence-chart.png)
+![eureka-server-evict-sequence-chart.png](./images/eureka-server-evict-sequence-chart.png)
 
 ## Service Provider
 
@@ -81,19 +81,19 @@ From the service provider's perspective (e.g., `service-provider` in the demo), 
 
 Before a service can serve traffic, it must register its metadata with `Eureka Server`. A prerequisite is `eureka.client.register-with-eureka=true` (which is `true` by default; a standalone registry server shouldn't register itself, so you set this to `false` on the server). The call flow is straightforward, as shown below:
 
-![eureka-service-provider-register-sequence-chart.png](../../micro-services/images/eureka-server-register-sequence-chart.png)
+![eureka-service-provider-register-sequence-chart.png](./images/eureka-server-register-sequence-chart.png)
 
 ### Renew
 
 The service provider periodically sends heartbeats (every `30` seconds by default) to let `Eureka Server` know it is healthy and alive. This interval can be tuned with `eureka.instance.lease-renewal-interval-in-seconds`. Of course, renewal requires `eureka.client.register-with-eureka=true` so the service is registered in the first place. The sequence flow is shown below:
 
-![eureka-service-provider-renew-sequence-chart.png](../../micro-services/images/eureka-service-provider-renew-sequence-chart.png)
+![eureka-service-provider-renew-sequence-chart.png](./images/eureka-service-provider-renew-sequence-chart.png)
 
 ### Cancel
 
 When a service provider shuts down, it sends a `DELETE` request to tell `Eureka Server` it is going offline so the registry can deregister it and prevent consumers from calling an unavailable instance. This is implemented cleanly via `@PreDestroy` on `DiscoveryClient.shutdown`, which automatically triggers deregistration on graceful shutdown. The main call flow is shown below:
 
-![eureka-service-provider-cancel-sequence-chart.png](../../micro-services/images/eureka-service-provider-cancel-sequence-chart.png)
+![eureka-service-provider-cancel-sequence-chart.png](./images/eureka-service-provider-cancel-sequence-chart.png)
 
 ## Service Consumer
 
@@ -107,13 +107,13 @@ When a service consumer starts up, it first fetches the list of available servic
 
 For this initial fetch to run, `eureka.client.fetch-registry=true` must be enabled (which is `true` by default). The main call flow is shown below:
 
-![eureka-service-consumer-fetch-sequence-chart.png](../../micro-services/images/eureka-service-consumer-fetch-sequence-chart.png)
+![eureka-service-consumer-fetch-sequence-chart.png](./images/eureka-service-consumer-fetch-sequence-chart.png)
 
 ### Update
 
 Because the consumer caches the registry locally after the initial `Fetch`, it must periodically poll `Eureka Server` for the latest registry information and update its local cache. The refresh interval can be configured via `eureka.client.registry-fetch-interval-seconds` (defaulting to `30` seconds), and requires `eureka.client.fetch-registry=true` (note: in the original text it says `register-with-eureka=true`, though registry fetching is controlled by `fetch-registry=true`, both defaulting to `true`). The main call flow is shown below:
 
-![eureka-service-consumer-update-sequence-chart.png](../../micro-services/images/eureka-service-consumer-update-sequence-chart.png)
+![eureka-service-consumer-update-sequence-chart.png](./images/eureka-service-consumer-update-sequence-chart.png)
 
 ## Summary
 

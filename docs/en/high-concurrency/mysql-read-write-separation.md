@@ -18,7 +18,7 @@ It's actually very straightforward: it's built on **master-slave replication** a
 
 The master writes every data change to its binary log (**binlog**). After a slave connects to the master, an **I/O thread** on the slave copies the master's binlog events over the network and writes them into its local **relay log**. Then, an **SQL thread** on the slave reads events from the relay log and replays them—essentially re-executing those SQL changes locally—so the slave's data stays consistent with the master's.
 
-![mysql-master-slave](../../high-concurrency/images/mysql-master-slave.png)
+![mysql-master-slave](./images/mysql-master-slave.png)
 
 Here's a crucial detail: on a single-threaded slave, applying events from the master is **serialized**—meaning concurrent writes executed in parallel on the master get replayed one by one on the slave. Because the slave has to copy logs over the network and execute SQL serially, under high concurrency the slave *will* lag behind the master—there is **replication lag**. That's why it's super common to write something to the master and immediately try to read it from a slave, only to find it isn't there yet until tens or even hundreds of milliseconds later.
 

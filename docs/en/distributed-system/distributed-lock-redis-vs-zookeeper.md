@@ -60,7 +60,7 @@ Imagine a setup with 5 independent Redis master instances (no replication betwee
 5. If acquisition fails (either fewer than `n / 2 + 1` nodes or elapsed time exceeded TTL), unlock/delete the key on *all* instances (even those where acquisition failed or timed out).
 6. While another client holds the lock, callers must **keep polling/retrying** to acquire it.
 
-![redis-redlock](../../distributed-system/images/redis-redlock.png)
+![redis-redlock](./images/redis-redlock.png)
 
 [Official Redis docs](https://redis.io/) describe both Redis distributed lock approaches in detail at https://redis.io/topics/distlock .
 
