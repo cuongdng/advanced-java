@@ -21,7 +21,7 @@ export default {
         repoId: "MDEwOlJlcG9zaXRvcnkxNTE4MzQwNjI=",
         mapping: "number",
         inputPosition: "top",
-        lang: "zh-CN",
+        lang: "en",
         homePageShowComment: true,
         term: "9",
         lightTheme: "light",

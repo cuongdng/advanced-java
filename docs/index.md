@@ -5,7 +5,7 @@ layout: home
 hero:
   name: "advanced-java"
   text: "Complete Guide to Advanced Knowledge for Java Engineers"
-  tagline: "English edition of doocs/advanced-java — Original content by Zhonghua Shishan & Doocs Community"
+  tagline: "Non-official English version of doocs/advanced-java — Original content by Zhonghua Shishan & Doocs Community"
   actions:
     - theme: brand
       text: Start Learning
@@ -13,9 +13,6 @@ hero:
     - theme: alt
       text: Original Author Repo
       link: https://github.com/doocs/advanced-java
-    - theme: alt
-      text: English Fork Repo
-      link: https://github.com/cuongdng/advanced-java
 
 
 features:
