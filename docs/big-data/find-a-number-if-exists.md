@@ -1,21 +1,21 @@
-# 如何在大量的数据中判断一个数是否存在？
+# How to Check If a Number Exists in Massive Data?
 
-## 题目描述
+## Problem Description
 
-给定 40 亿个不重复的没排过序的 unsigned int 型整数，然后再给定一个数，如何快速判断这个数是否在这 40 亿个整数当中？
+Given 4 billion non-repeating, unsorted `unsigned int` integers, and given a target number, how can you quickly determine whether that number is among the 4 billion integers?
 
-## 解答思路
+## Solution Approach
 
-### 方法一：分治法
+### Method 1: Divide and Conquer
 
-依然可以用分治法解决，方法与前面类似，就不再次赘述了。
+This can still be solved using divide and conquer. The approach is similar to the previous problems, so we won't repeat it here.
 
-### 方法二：位图法
+### Method 2: Bitmap
 
-由于 unsigned int 数字的范围是 `[0, 1 << 32)`，我们用 `1<<32=4,294,967,296` 个 bit 来表示每个数字。初始位均为 0，那么总共需要内存：4,294,967,296b≈512M。
+Since the range of an `unsigned int` is `[0, 1 << 32)`, we use `1 << 32 = 4,294,967,296` bits to represent each number. All bits are initialized to 0, requiring a total of `4,294,967,296 bits ≈ 512MB` of memory.
 
-我们读取这 40 亿个整数，将对应的 bit 设置为 1。接着读取要查询的数，查看相应位是否为 1，如果为 1 表示存在，如果为 0 表示不存在。
+We read the 4 billion integers and set their corresponding bits to 1. Next, we read the query number and check whether its corresponding bit is 1: if it is 1, it exists; if it is 0, it does not exist.
 
-## 方法总结
+## Summary
 
-**判断数字是否存在、判断数字是否重复的问题**，位图法是一种非常高效的方法。
+For **problems checking whether a number exists or whether numbers are duplicated**, the bitmap method is a very efficient approach.

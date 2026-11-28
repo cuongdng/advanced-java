@@ -1,45 +1,45 @@
-# 如何查询最热门的查询串？
+# How to Find the Hottest Search Queries?
 
-## 题目描述
+## Problem Description
 
-搜索引擎会通过日志文件把用户每次检索使用的所有查询串都记录下来，每个查询串的长度不超过 255 字节。
+A search engine logs every search query string entered by users into log files. Each query string is at most 255 bytes long.
 
-假设目前有 1000w 个记录（这些查询串的重复度比较高，虽然总数是 1000w，但如果除去重复后，则不超过 300w 个）。请统计最热门的 10 个查询串，要求使用的内存不能超过 1G。（一个查询串的重复度越高，说明查询它的用户越多，也就越热门。）
+Suppose there are currently 10 million records (these query strings have a relatively high duplication rate—although the total count is 10 million, after deduplication there are no more than 3 million unique queries). Count the top 10 hottest query strings using no more than 1GB of memory. (The more times a query string is repeated, the more users searched for it, and thus the hotter it is.)
 
-## 解答思路
+## Solution Approach
 
-每个查询串最长为 255B，1000w 个串需要占用 约 2.55G 内存，因此，我们无法将所有字符串全部读入到内存中处理。
+Each query string has a maximum length of 255B, so 10 million strings would take around 2.55GB of memory. Therefore, we cannot load all strings into memory for processing at once.
 
-### 方法一：分治法
+### Method 1: Divide and Conquer
 
-分治法依然是一个非常实用的方法。
+Divide and conquer is still a very practical method.
 
-划分为多个小文件，保证单个小文件中的字符串能被直接加载到内存中处理，然后求出每个文件中出现次数最多的 10 个字符串；最后通过一个小顶堆统计出所有文件中出现最多的 10 个字符串。
+Partition the logs into multiple small files so that the strings in any single small file can be loaded directly into memory for processing. Then find the top 10 most frequent strings in each file. Finally, use a min-heap to aggregate and find the top 10 most frequent strings across all files.
 
-方法可行，但不是最好，下面介绍其他方法。
+This method works, though it's not the best here. Below are other approaches.
 
-### 方法二：HashMap 法
+### Method 2: HashMap
 
-虽然字符串总数比较多，但去重后不超过 300w，因此，可以考虑把所有字符串及出现次数保存在一个 HashMap 中，所占用的空间为 300w\*(255+4)≈777M（其中，4 表示整数占用的 4 个字节）。由此可见，1G 的内存空间完全够用。
+Although the total number of strings is large, there are no more than 3 million distinct queries after deduplication. Therefore, we can store all distinct strings and their occurrence counts in a `HashMap`, which takes roughly `3,000,000 * (255 + 4) ≈ 777MB` (where 4 represents the 4 bytes occupied by an integer count). As you can see, 1GB of memory is more than enough.
 
-**思路如下**：
+**Here is the approach**:
 
-首先，遍历字符串，若不在 map 中，直接存入 map，value 记为 1；若在 map 中，则把对应的 value 加 1，这一步时间复杂度 `O(N)` 。
+First, iterate through all strings. If a string is not in the map, insert it into the map with value `1`; if it is already in the map, increment its corresponding value by `1`. The time complexity of this step is `O(N)`.
 
-接着遍历 map，构建一个 10 个元素的小顶堆，若遍历到的字符串的出现次数大于堆顶字符串的出现次数，则进行替换，并将堆调整为小顶堆。
+Next, iterate through the map and build a min-heap of 10 elements. If the occurrence count of the current string is greater than that of the string at the top of the heap, replace the root and heapify back into a min-heap.
 
-遍历结束后，堆中 10 个字符串就是出现次数最多的字符串。这一步时间复杂度 `O(Nlog10)` 。
+After the traversal finishes, the 10 strings in the heap are the most frequent query strings. The time complexity of this step is `O(N log 10)`.
 
-### 方法三：前缀树法
+### Method 3: Trie (Prefix Tree)
 
-方法二使用了 HashMap 来统计次数，当这些字符串有大量相同前缀时，可以考虑使用前缀树来统计字符串出现的次数，树的结点保存字符串出现次数，0 表示没有出现。
+Method 2 uses a `HashMap` to count occurrences. When these strings share a large number of common prefixes, you can consider using a **Trie** (prefix tree) to count string frequencies—each node stores the occurrence count of the string ending there, with `0` indicating it has not appeared.
 
-**思路如下**：
+**Here is the approach**:
 
-在遍历字符串时，在前缀树中查找，如果找到，则把结点中保存的字符串次数加 1，否则为这个字符串构建新结点，构建完成后把叶子结点中字符串的出现次数置为 1。
+While iterating through the strings, search for each string in the Trie. If found, increment the count stored in that node by 1; otherwise, construct new nodes for the string and set the occurrence count at the leaf node to 1.
 
-最后依然使用小顶堆来对字符串的出现次数进行排序。
+Finally, still use a min-heap to sort/select the strings by their occurrence counts.
 
-## 方法总结
+## Summary
 
-前缀树经常被用来统计字符串的出现次数。它的另外一个大的用途是字符串查找，判断是否有重复的字符串等。
+A Trie (prefix tree) is frequently used to count string occurrences. Another major use case for it is string lookup, checking for duplicate strings, and so on.

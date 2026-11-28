@@ -1,33 +1,33 @@
-# 分布式服务接口的幂等性如何设计？
+# How to Design Idempotency for Distributed Service APIs
 
-## 面试题
+## Interview Questions
 
-分布式服务接口的幂等性如何设计（比如不能重复扣款）？
+How do you design idempotency for distributed service APIs (e.g., preventing duplicate deductions)?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-从这个问题开始，面试官就已经进入了**实际的生产问题**的面试了。
+Starting with this question, the interviewer is moving into **real-world production issues**.
 
-一个分布式系统中的某个接口，该如何保证幂等性？这个事儿其实是你做分布式系统的时候必须要考虑的一个生产环境的技术问题。啥意思呢？
+How do you guarantee idempotency for an API in a distributed system? This is a practical production engineering problem you *must* account for whenever you build distributed systems. What does it mean in practice?
 
-你看，假如你有个服务提供一些接口供外部调用，这个服务部署在了 5 台机器上，接着有个接口就是**付款接口**。然后人家用户在前端上操作的时候，不知道为啥，总之就是一个订单**不小心发起了两次支付请求**，然后这俩请求分散在了这个服务部署的不同的机器上，好了，结果一个订单扣款扣两次。
+Picture this: you have a service exposing APIs for external callers, deployed across 5 machines, and one of those APIs is a **payment endpoint**. On the frontend, a user somehow **accidentally submits two payment requests** for the same order. Those two requests get routed to two different instances of your service—and boom, the customer gets charged twice for a single order.
 
-或者是订单系统调用支付系统进行支付，结果不小心因为**网络超时**了，然后订单系统走了前面我们看到的那个重试机制，咔嚓给你重试了一把，好，支付系统收到一个支付请求两次，而且因为负载均衡算法落在了不同的机器上，尴尬了。。。
+Or suppose the Order service calls the Payment service to process a payment, hits a **network timeout**, and triggers the retry mechanism we talked about earlier—bam, it retries the call! Now the Payment service receives the exact same payment request twice, and because of load balancing, the two requests land on different machines. Awkward...
 
-所以你肯定得知道这事儿，否则你做出来的分布式系统恐怕容易埋坑。
+So you *have* to know how to handle this; otherwise, any distributed system you build is a ticking time bomb.
 
-## 面试题剖析
+## Deep Dive
 
-这个不是技术问题，这个没有通用的一个方法，这个应该**结合业务**来保证幂等性。
+This isn't a purely generic technical trick—there's no one-size-fits-all silver bullet. You have to guarantee idempotency **in alignment with your business logic**.
 
-所谓**幂等性**，就是说一个接口，多次发起同一个请求，你这个接口得保证结果是准确的，比如不能多扣款、不能多插入一条数据、不能将统计值多加了 1。这就是幂等性。
+**Idempotency** means that if the exact same request is sent to an API multiple times, the API guarantees the outcome remains accurate—for instance, no duplicate charges, no duplicate rows inserted, and no counters incremented twice. That's idempotency.
 
-其实保证幂等性主要是三点：
+Ensuring idempotency essentially boils down to three things:
 
--   对于每个请求必须有一个唯一的标识，举个栗子：订单支付请求，肯定得包含订单 id，一个订单 id 最多支付一次，对吧。
--   每次处理完请求之后，必须有一个记录标识这个请求处理过了。常见的方案是在 mysql 中记录个状态啥的，比如支付之前记录一条这个订单的支付流水。
--   每次接收请求需要进行判断，判断之前是否处理过。比如说，如果有一个订单已经支付了，就已经有了一条支付流水，那么如果重复发送这个请求，则此时先插入支付流水，orderId 已经存在了，唯一键约束生效，报错插入不进去的。然后你就不用再扣款了。
+-   Every request must carry a **unique identifier**. For example, an order payment request naturally includes `order_id`—a single order can be paid at most once, right?
+-   After processing each request, you must **persist a record** indicating that this request has already been handled. A common pattern is storing a status in MySQL—such as inserting a payment transaction record for that order before executing the charge.
+-   Every time a request arrives, **check whether it has already been processed**. For instance, if an order has already been paid, a payment transaction record already exists. When a duplicate request comes in and tries to insert the payment record first, the `order_id` already exists, the unique key constraint triggers an error, the insert fails, and you know not to charge the customer again.
 
-实际运作过程中，你要结合自己的业务来，比如说利用 Redis，用 orderId 作为唯一键。只有成功插入这个支付流水，才可以执行实际的支付扣款。
+In real production systems, tailor this to your domain—for example, using Redis or MySQL with `order_id` as the unique key. Only if inserting that payment record succeeds do you proceed with the actual payment deduction.
 
-要求是支付一个订单，必须插入一条支付流水，order_id 建一个唯一键 `unique key` 。你在支付一个订单之前，先插入一条支付流水，order_id 就已经进去了。你就可以写一个标识到 Redis 里面去， `set order_id payed` ，下一次重复请求过来了，先查 Redis 的 order_id 对应的 value，如果是 `payed` 就说明已经支付过了，你就别重复支付了。
+Specifically, require that paying an order must insert a payment transaction row with a `unique key` on `order_id`. Before executing the payment, insert the payment transaction row so `order_id` is claimed atomically. You can also write a marker into Redis like `set order_id payed`: when a duplicate request arrives later, check Redis for `order_id`—if the value is already `payed`, you know it's already been paid and skip charging again.

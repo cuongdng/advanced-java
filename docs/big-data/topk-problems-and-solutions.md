@@ -1,41 +1,41 @@
-# 大数据中 TopK 问题的常用套路
+# Common Playbook for TopK Problems in Massive Data Processing
 
-对于海量数据到处理经常会涉及到 topK 问题。在设计数据结构和算法的时候，主要需要考虑的应该是当前算法（包括数据结构）跟给定情境（比如数据量级、数据类型）的适配程度，和当前问题最核心的瓶颈（如降低时间复杂度，还是降低空间复杂度）是什么。
+Dealing with massive data frequently involves TopK problems. When designing data structures and algorithms, the primary things to consider are how well a given algorithm (and its data structures) fits the scenario (such as data scale and data types) and what the core bottleneck of the current problem is (e.g., reducing time complexity vs. reducing space complexity).
 
-首先，我们来举几个常见的 topK 问题的例子：
+First, let's look at a few common examples of TopK problems:
 
-1. 给定 100 个 int 数字，在其中找出最大的 10 个；
-1. 给定 10 亿个 int 数字，在其中找出最大的 10 个（这 10 个数字可以无序）；
-1. 给定 10 亿个 int 数字，在其中找出最大的 10 个（这 10 个数字依次排序）；
-1. 给定 10 亿个不重复的 int 数字，在其中找出最大的 10 个；
-1. 给定 10 个数组，每个数组中有 1 亿个 int 数字，在其中找出最大的 10 个；
-1. 给定 10 亿个 string 类型的数字，在其中找出最大的 10 个（仅需要查 1 次）；
-1. 给定 10 亿个 string 类型的数字，在其中找出最大的 k 个（需要反复多次查询，其中 k 是一个随机数字）。
+1. Given 100 `int` numbers, find the 10 largest;
+2. Given 1 billion `int` numbers, find the 10 largest (these 10 numbers can be unsorted);
+3. Given 1 billion `int` numbers, find the 10 largest (these 10 numbers must be sorted in order);
+4. Given 1 billion non-repeating `int` numbers, find the 10 largest;
+5. Given 10 arrays, each with 100 million `int` numbers, find the 10 largest;
+6. Given 1 billion `string`-type numbers, find the 10 largest (only needs to be queried once);
+7. Given 1 billion `string`-type numbers, find the `k` largest (needs to be queried repeatedly, where `k` is an arbitrary number).
 
-上面这些问题看起来很相似，但是解决的方式却千差万别。稍有不慎，就可能使得 topK 问题成为系统的瓶颈。不过也不用太担心，接下来我会总结几种常见的解决思路，遇到问题的时候，大家把这些基础思路融会贯通并且杂糅组合，即可做到见招拆招。
+These problems look quite similar on the surface, yet the ways to solve them vary wildly. One careless choice and the TopK problem can easily become your system's bottleneck. Still, don't worry too much—below I'll summarize several common solution patterns. When you encounter a problem, as long as you internalize these foundational ideas and mix and match them, you'll be able to adapt on the fly to whatever comes your way.
 <br>
 
-## 1. 堆排序法
+## 1. Heap Sort
 
-这里说的是堆排序法，而不是快排或者希尔排序。虽然理论时间复杂度都是 `O(nlogn)`，但是堆排在做 topK 的时候有一个优势，就是可以维护一个仅包含 k 个数字的小顶堆（想清楚，为啥是小顶堆哦），当新加入的数字大于堆顶数字的时候，将堆顶元素剔除，并加入新的数字。
+Here we're talking about heap sort, not quicksort or Shell sort. Even though the theoretical time complexity is `O(n log n)`, using a heap for TopK has a major advantage: you can maintain a **min-heap** containing only `k` numbers (make sure you think clearly about *why* it's a min-heap!). Whenever a newly read number is larger than the top of the heap, you evict the heap's root and insert the new number.
 
-用 C++ 来说明，堆在 stl 中是 priority_queue（不是 set）。
+In C++, a heap in the STL is `priority_queue` (not `set`).
 
 ```cpp
 int main() {
     const int topK = 3;
     vector<int> vec = {4,1,5,8,7,2,3,0,6,9};
-    priority_queue<int, vector<int>, greater<>> pq;    // 小顶堆
+    priority_queue<int, vector<int>, greater<>> pq;    // min-heap
     for (const auto& x : vec) {
         pq.push(x);
         if (pq.size() > topK) {
-            // 如果超出个数，则弹出堆顶（最小的）数据
+            // If size exceeds topK, pop the top (smallest) element
             pq.pop();
         }
     }
 
     while (!pq.empty()) {
-        cout << pq.top() << endl;    // 输出依次为7,8,9
+        cout << pq.top() << endl;    // Outputs 7, 8, 9 in order
         pq.pop();
     }
 
@@ -43,13 +43,13 @@ int main() {
 }
 ```
 
-> Java 中同样提供了 PriorityQueue 的数据结构。
+> Java likewise provides the `PriorityQueue` data structure.
 
-## 2. 类似快排法
+## 2. Quicksort-Like Approach (Quickselect)
 
-快排大家都知道，针对 topK 问题，可以对快排进行改进。仅对部分数据进行递归计算。比如，在 100 个数字中，找最大的 10 个，第一次循环的时候，povit 被移动到了 80 的位置，则接下来仅需要在后面的 20 个数字中找最大的 10 个即可。
+Everyone knows quicksort. For TopK problems, we can tweak quicksort so that it only recurses on part of the data. For example, to find the 10 largest among 100 numbers, if the pivot lands at index 80 after the first partition pass, then we only need to look for the 10 largest among the remaining 20 numbers to its right.
 
-这样做的优势是，理论最优时间复杂度可以达到 `O(n)`，不过平均时间复杂度还是 `O(nlogn)`。需要说明的是，通过这种方式，找出来的最大的 k 个数字之间，是无序的。
+The advantage of doing this is that the theoretical optimal/average time complexity can reach `O(n)`, though the worst-case time complexity is still `O(n log n)` (or `O(n^2)` in adversarial cases; the original notes `O(n log n)`). One thing to clarify: the `k` largest numbers found this way are **not** sorted relative to each other.
 
 ```cpp
 int partition(vector<int>& arr, int begin, int end) {
@@ -82,7 +82,7 @@ void partSort(vector<int>& arr, int begin, int end, int target) {
 
 vector<int> getMaxNumbers(vector<int>& arr, int k) {
     int size = (int)arr.size();
-    // 把求最大的k个数，转换成求最小的size-k个数字
+    // Convert finding the largest k numbers into finding the smallest size - k numbers
     int target = size - k;
     partSort(arr, 0, size - 1, target);
     vector<int> ret(arr.end() - k, arr.end());
@@ -94,7 +94,7 @@ int main() {
     auto ret = getMaxNumbers(vec, 3);
 
     for (auto x : ret) {
-        cout << x << endl;    // 输出7，8，9（理论上无序）
+        cout << x << endl;    // Outputs 7, 8, 9 (unordered in theory)
     }
 
     return 0;
@@ -103,61 +103,61 @@ int main() {
 
 <br>
 
-## 3. 使用 bitmap
+## 3. Using a Bitmap
 
-有时候 topK 问题会遇到数据量过大，内存无法全部加载。这个时候，可以考虑将数据存放至 bitmap 中，方便查询。
+Sometimes TopK problems involve so much data that it can't all fit into memory. In those situations, you can consider storing the data in a **bitmap** to make querying easy.
 
-比如，给出 10 个 int 类型的数据，分别是【13，12，11，1，2，3，4，5，6，7】，int 类型的数据每个占据 4 个字节，那这个数组就占据了 40 个字节。现在，把它们放到一个 16 个长度 bool 的 bitmap 中，结果就是【0，1，1，1，1，1，1，1，0，0，0，1，1，1，0，0】，在将空间占用降低至 4 字节的同时，也可以很方便的看出，最大的 3 个数字，分别是 11，12 和 13。
+For instance, given 10 `int` values: `[13, 12, 11, 1, 2, 3, 4, 5, 6, 7]`. Each `int` takes 4 bytes, so this array takes 40 bytes. Now put them into a boolean bitmap of length 16, and you get `[0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0]`. While cutting space usage down to just 4 bytes (or 2 bytes for 16 bits), you can also effortlessly see that the 3 largest numbers are `11`, `12`, and `13`.
 
-需要说明的是，bitmap 结合跳表一起使用往往有奇效。比如以上数据还可以记录成：从第 1 位开始，有连续 7 个 1；从第 11 位开始，有连续 3 个 1。这样做，空间复杂度又得到了进一步的降低。
+Worth noting: combining a bitmap with a skip list (or run-length encoding) often works wonders. For example, the data above could also be recorded as: starting at bit 1, there are 7 consecutive `1`s; starting at bit 11, there are 3 consecutive `1`s. That drives space complexity down even further.
 
-这种做法的优势，当然是降低了空间复杂度。不过需要注意一点，bitmap 比较适合不重复且有范围（比如，数据均在 0 ～ 10 亿之间）的数据的查询。至于有重复数据的情况，可以考虑与 hash 等结构的混用。
+The advantage of this approach is, of course, reduced space complexity. Keep in mind, however, that bitmaps are best suited for **non-repeating** data within a **bounded range** (for example, all numbers between 0 and 1 billion). If there are duplicate values, consider combining it with a hash table or similar structure.
 <br>
 
-## 4. 使用 hash
+## 4. Using Hashing
 
-如果遇到了查询 string 类型数据的大小，可以考虑 hash 方法。
+If you encounter a problem asking to compare/query the magnitude of `string`-type numbers, you can consider a hashing/bucketing approach.
 
-举个例子，10 个 string 数字【"1001"，"23"，"1002"，"3003"，"2001"，"1111"，"65"，"834"，"5"，"987"】找最大的 3 个。我们先通过长度进行 hash，得到长度最大为 4，且有 5 个长度为 4 的 string。接下来再通过最高位值做 hash，发现有 1 个最高位为"3"的，1 个为"2"的，3 个为"1"的。接下来，可以通过再设计 hash 函数，或者是循环的方式，在 3 个最高位为"1"的 string 中找到最大的一个，即可找到 3 个最值大的数据。
+For example, given 10 string numbers `["1001", "23", "1002", "3003", "2001", "1111", "65", "834", "5", "987"]`, find the 3 largest. First, hash/bucket by string length: we find the maximum length is 4, and there are 5 strings of length 4. Next, bucket by the most significant digit: we find 1 string starting with `"3"`, 1 starting with `"2"`, and 3 starting with `"1"`. Next, by designing another hash/bucketing step or looping through the 3 strings starting with `"1"` to pick the largest one, we find the top 3 largest values.
 
-这种方法比较适合网址或者电话号码的查询。缺点就是如果需要多次查询的话，需要多次计算 hash，并且需要根据实际情况设计多个 hash 函数。
+This method is well suited for querying URLs or phone numbers. Its downside is that if you need to query repeatedly, you have to recompute hashes multiple times and design multiple hash functions based on the actual data.
 <br>
 
-## 5. 字典树
+## 5. Trie (Prefix Tree)
 
-字典树（trie）的具体结构和查询方式，不在这里赘述了，自行百度一下就有很多。这里主要说一下优缺点。
+We won't rehash the exact structure and lookup mechanics of a Trie here—a quick search will turn up plenty of material. Here we'll focus on its pros and cons.
 
 ![](./images/topk-trie.png)
 
-字典树的思想，还是通过前期建立索引信息，后期可以反复多次查询，并且后期增删数据也很方便。比较适合于需要反复多次查询的情况。
+The core idea of a Trie is to build index information upfront so that you can perform repeated queries later, while also making subsequent insertions and deletions convenient. It is well suited for scenarios requiring **repeated queries**.
 
-比如，反复多次查询字符序（例如：z>y>...>b>a）最大的 k 个 url 这种，使用字典树把数据存储一遍，就非常适合。既减少了空间复杂度，也加速了查询效率。
+For instance, if you need to repeatedly query the `k` lexicographically largest URLs (e.g., `z > y > ... > b > a`), storing the data in a Trie is an ideal fit: it both reduces space complexity and speeds up query efficiency.
 <br>
 
-## 6. 混合查询
+## 6. Hybrid Queries
 
-以上几种方法，都是比较独立的方法。其实，在实际工作中，遇到更多的问题还是混合问题，这就需要我们对相关的内容，融会贯通并且做到活学活用。
+The methods above are all relatively standalone techniques. In real-world work, however, most problems you'll run into are **hybrid problems**, which require you to master these building blocks and combine them flexibly.
 
-我举个例子：我们的分布式服务跑在 10 台不同机器上，每台机器上部署的服务均被请求 10000 次，并且记录了个这 10000 次请求的耗时（耗时值为 int 数据），找出这 10\*10000 次请求中，从高到低的找出耗时最大的 50 个。看看这个问题，很现实吧。我们试着用上面介绍的方法，组合一下来求解。
+Let me give you an example: our distributed service runs on 10 different machines. The service deployed on each machine receives 10,000 requests, and each machine records the latency of those 10,000 requests (as `int` values). Find the top 50 highest-latency requests, sorted from highest to lowest, out of all `10 * 10,000` requests. Look at that problem—very realistic, right? Let's try combining the methods introduced above to solve it.
 
-### 方法一
+### Approach 1
 
-首先，对每台机器上的 10000 个做类似快排，找出每台机器上 top50 的耗时信息。此时，单机上的这 50 条数据是无序的。
+First, run Quickselect on the 10,000 entries on each machine to find the Top 50 latencies per machine. At this point, those 50 entries on a single machine are unsorted.
 
-然后，再将 10 台机器上的 50 条数据（共 500 条）放到一起，再做一次类似快排，找到最大的 50 个（此时应该这 50 个应该是无序的）。
+Then, gather the 50 entries from all 10 machines together (`500` entries in total) and run Quickselect again to find the 50 largest (which are still unsorted at this point).
 
-最后，对这 50 个数据做快排，从而得到最终结果。
+Finally, run quicksort on those 50 entries to obtain the final sorted result.
 
-### 方法二
+### Approach 2
 
-首先通过堆排，分别找出 10 台机器上耗时最高的 50 个数据，此时的这 50 个数据，已经是从大到小有序的了。
+First, use heap sort on each of the 10 machines to find each machine's top 50 highest-latency entries, which are already sorted from largest to smallest.
 
-然后，我们依次取出 10 台机器中，耗时最高的 5 条放入小顶堆中。
+Then, we take the top 5 highest-latency entries from each of the 10 machines in turn and place them into a min-heap.
 
-最后，遍历 10 台机器上的数据，每台机器从第 6 个数据开始往下循环，如果这个值比堆顶的数据大，则抛掉堆顶数据并且把它加入，继续用下一个值进行同样比较。如果这个值比堆顶的值小，则结束当前循环，并且在下一台机器上做同样操作。
+Specifically, iterate down each of the 10 machines' sorted lists starting from the 6th entry: if a value is larger than the top of the min-heap, pop the heap top, insert this value, and continue comparing with the next entry; if a value is smaller than the top of the heap, break out of the current loop (since the rest of that machine's list is even smaller) and do the same on the next machine.
 
-以上我介绍了两种方法，并不是为了说明哪种方法更好，或者时间复杂度更低。而是想说同样的事情有多种不同的解决方法，而且随着数据量的增加，可能会需要更多组合形式。在这个领域，数据决定了数据结构，数据结构决定了算法。
+I presented two approaches above not to argue which one is better or has lower time complexity, but to show that the same problem can be solved in multiple different ways—and as data volume grows, you may need even more creative combinations. In this domain, **the data dictates the data structure, and the data structure dictates the algorithm**.
 
-**没有最好的方法，只有不断找寻更好的方法的程序员。适合的，才会是最好的。**
+**There is no single "best" method—only engineers who never stop searching for better ones. What fits best *is* the best.**
 
-嗯，加油，你可以找到更好的！！！
+Keep at it—you can come up with an even better solution!

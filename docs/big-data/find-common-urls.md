@@ -1,72 +1,72 @@
-# 如何从大量的 URL 中找出相同的 URL？
+# How to Find Common URLs Across Massive URL Datasets?
 
-## 题目描述
+## Problem Description
 
-给定 a、b 两个文件，各存放 50 亿个 URL，每个 URL 各占 64B，内存限制是 4G。请找出 a、b 两个文件共同的 URL。
+Given two files `a` and `b`, each containing 5 billion URLs where each URL takes 64B, and a memory limit of 4GB. Please find the common URLs present in both file `a` and file `b`.
 
-## 解答思路
+## Solution Approach
 
-### 1. 分治策略
+### 1. Divide-and-Conquer Strategy
 
-每个 URL 占 64B，那么 50 亿个 URL 占用的空间大小约为 320GB。
+Each URL occupies 64B, so 5 billion URLs take up roughly 320GB of space:
 
-> 5, 000, 000, 000 _ 64B ≈ 5GB _ 64 = 320GB
+> 5,000,000,000 * 64B ≈ 5GB * 64 = 320GB
 
-由于内存大小只有 4G，因此，我们不可能一次性把所有 URL 加载到内存中处理。对于这种类型的题目，一般采用**分治策略**，即：把一个文件中的 URL 按照某个特征划分为多个小文件，使得每个小文件大小不超过 4G，这样就可以把这个小文件读到内存中进行处理了。
+Since we only have 4GB of memory, it is impossible to load all URLs into memory at once for processing. For this type of problem, we generally use a **divide-and-conquer strategy**: partition the URLs in a file into multiple smaller files based on a certain property, ensuring each small file is under 4GB so it can be loaded into memory and processed.
 
-**思路如下**：
+**Here is the approach**:
 
-首先遍历文件 a，对遍历到的 URL 求 `hash(URL) % 1000` ，根据计算结果把遍历到的 URL 存储到 a<sub>0</sub>, a<sub>1</sub>, a<sub>2</sub>, ..., a<sub>999</sub>，这样每个大小约为 300MB。使用同样的方法遍历文件 b，把文件 b 中的 URL 分别存储到文件 b<sub>0</sub>, b<sub>1</sub>, b<sub>2</sub>, ..., b<sub>999</sub> 中。这样处理过后，所有可能相同的 URL 都在对应的小文件中，即 a<sub>0</sub> 对应 b<sub>0</sub>, ..., a<sub>999</sub> 对应 b<sub>999</sub>，不对应的小文件不可能有相同的 URL。那么接下来，我们只需要求出这 1000 对小文件中相同的 URL 就好了。
+First, iterate through file `a`, compute `hash(URL) % 1000` for each URL encountered, and based on the result, store the URL into file a<sub>0</sub>, a<sub>1</sub>, a<sub>2</sub>, ..., a<sub>999</sub>. Each small file will be around 300MB. Use the exact same method to iterate through file `b` and store its URLs into files b<sub>0</sub>, b<sub>1</sub>, b<sub>2</sub>, ..., b<sub>999</sub>. After this partitioning step, any URLs that could possibly match are guaranteed to reside in corresponding small files—that is, a<sub>0</sub> corresponds to b<sub>0</sub>, ..., a<sub>999</sub> corresponds to b<sub>999</sub>; non-corresponding small files cannot possibly share any common URLs. Next, we just need to find the common URLs within each of these 1,000 pairs of small files.
 
-接着遍历 a<sub>i</sub>( `i∈[0,999]` )，把 URL 存储到一个 HashSet 集合中。然后遍历 b<sub>i</sub> 中每个 URL，看在 HashSet 集合中是否存在，若存在，说明这就是共同的 URL，可以把这个 URL 保存到一个单独的文件中。
+Specifically, iterate through a<sub>i</sub> (`i ∈ [0, 999]`) and insert all its URLs into a `HashSet`. Then iterate through each URL in b<sub>i</sub> and check if it exists in the `HashSet`. If it does, it is a common URL, and we can write it out to a separate result file.
 
-### 2. 前缀树是否可行？
+### 2. Would a Trie (Prefix Tree) Work?
 
-> 一般而言，URL 的长度差距不会不大，而且前面几个字符，绝大部分相同。这种情况下，非常适合使用**字典树**（trie tree） 这种数据结构来进行存储，降低存储成本的同时，提高查询效率。
+> Generally speaking, URLs don't vary wildly in length, and the vast majority of them share the same first several characters. In such cases, a **Trie** (prefix tree) is a very suitable data structure for storage—it reduces storage costs while improving lookup efficiency.
 >
-> 由 [@ChunelFeng](https://github.com/ChunelFeng) 反馈。[#212](https://github.com/doocs/advanced-java/issues/212)
+> Feedback from [@ChunelFeng](https://github.com/ChunelFeng). [#212](https://github.com/doocs/advanced-java/issues/212)
 
-有 issue 提到是否可以直接使用 trie 树，我们来推算一下方案是否可行。
+An issue was raised asking whether we could directly use a Trie. Let's do the math to see if this approach is feasible.
 
-Background：4G 的机器，解析 320G 的数据。
+Background: A 4GB machine parsing 320GB of data.
 
-首先题目提到 64B 大小，按一个字符一个字节来算的话就是 64 位，也就是 64 个字符组成（这里考虑极端情况）。Trie 树的定义这里就不提了，见[字典树](https://doocs.github.io/leetcode/tags/#%E5%A4%9A%E7%BA%BF%E7%A8%8B)。
+First, the problem specifies a size of 64B. Counting 1 byte per character, that is 64 positions—meaning each URL consists of 64 characters (considering the extreme case). We won't go into the definition of a Trie here; see [Trie](https://doocs.github.io/leetcode/tags/#%E5%A4%9A%E7%BA%BF%E7%A8%8B).
 
-- **树高**：URL 的长度就是最后的树的能达到的高度，及最高 64 层树。
+- **Tree height**: The length of the URL determines the maximum height the tree can reach, which is up to 64 levels.
 
-- **节点下的子节点数量**：因为是 URL，除了数字和字符之外还有`%`, `/`, `:`etc。这里为了简化计算和方便理解只使用英文字符+数字总数=62+10=72。也就是说一个结点下的子节点最多有 72 个，及占 72B。
+- **Number of child nodes per node**: Because these are URLs, besides letters and digits there are also characters like `%`, `/`, `:`, etc. To simplify the calculation and make it easy to follow, let's just count English letters + digits = 62 + 10 = 72. That means a node has at most 72 child nodes, taking 72B.
 
-- **节点总大小**：因为样本 320G 足够大，我们考虑坏情况下，最后的树是 64 层高的满 72 叉树。最后的内存占用为节点数量\*节点大小：
+- **Total size of nodes**: Because the 320GB sample is sufficiently large, let's consider the worst case where the resulting tree is a full 72-ary tree of height 64. The final memory usage is `number of nodes * node size`:
 
-  - 节点数量：满 N = 64 层，K = 72 叉，树节点数量计算公式（等比数列求和）为：`1 * (1-72^64)/ (1 - 72) = (72^64 - 1)/ (71)`，估算为`71^63`个节点。
+  - Number of nodes: For a full tree with `N = 64` levels and branching factor `K = 72`, the node count formula (geometric series sum) is: `1 * (1 - 72^64) / (1 - 72) = (72^64 - 1) / 71`, which is roughly `71^63` nodes.
 
-  - 节点大小：每个节点占用大小为 1B
-    - 当前字符 1B
-    - 当前位置是否存在值 1b（常见 Bool 值大小），这里按最小大小来。
+  - Node size: Each node takes 1B
+    - Current character: 1B
+    - Whether a value terminates at the current position: 1 bit (typical `bool` size), taking the theoretical minimum here.
 
-所以总大小为：`71^63 * 1B/ 1000 ≈ 71^60 KB ≈ 71 ^ 63 GB`，这个值已经很大了，况且在方案推算过程中按照最小原则考虑。
+So the total size is: `71^63 * 1B / 1000 ≈ 71^60 KB ≈ 71^63 GB`—an astronomical number, and that was even using minimum-size assumptions in the estimation.
 
 ---
 
-写到这里有些读者可能就被吓到了，怎么出来这么多数据，trie 树不是有压缩的作用嘛？
+Reading up to this point, some readers might be shocked: how did we end up with so much data? Isn't a Trie supposed to compress things?
 
-这里得到的结果是不正确的，因为 320G 的数据，生成的节点数也最多只会是 320G（路径完全不重复），因为无法构成上面讨论的满 N 叉树的情况，填满了其中一点而已。但是对于单机来说此部分数据单机已无法解析，并且方案不具有扩展性和稳定性 。所以单纯的 trie 树太依赖数据分布，如果你的大部分 URL 是相同的压缩度很高，单机 4G 解析 320G 有可能，但是对于面试官想听到的应用场景来说这个概率太小了。所以还是得借助分治法的方式降低内存。
+Indeed, that worst-case calculation isn't realistic here, because 320GB of data can generate at most 320GB worth of nodes (if paths never overlap at all)—it cannot form the full K-ary tree discussed above; it only fills a tiny fraction of it. Even so, for a single machine, that much data still cannot be parsed in memory, and the approach lacks scalability and stability. Relying purely on a Trie depends too heavily on data distribution: if most of your URLs are identical and compression is very high, a single 4GB machine *might* be able to parse 320GB, but for the scenario the interviewer actually wants to hear about, that probability is far too small. Therefore, we still have to fall back on divide-and-conquer to bring memory usage down.
 
-在方案一上进行优化：在上一个方法中使用 HaseSet 来判重，hash 效率比访问 trie 树，hash 效率更高，trie 可以降低内存。
+We can optimize on top of Approach 1: the previous method used a `HashSet` for deduplication/lookup. Hashing is faster than traversing a Trie, whereas a Trie reduces memory footprint.
 
-所以在面试中可以提到 trie 方案，在这个场景中解析 320G 离线数据为时间不敏感类型，所以可以牺牲速度来换取空间。
+So in an interview, you can mention the Trie approach as well: in this scenario, parsing 320GB of offline data is not time-sensitive, so we can trade speed for space.
 
-- 方案一提到单文件大小为 300MB+，使用 trie 树之后这 300MB+会有所压缩比如到 200MB+，考虑到机器性能利用率，在一些 CPU 充足的场景中可以考虑引入并发，因为压缩率 1/3，其余空间可以腾出来加载更多文件做并发提升处理速度。
+- Approach 1 mentioned that a single partition file is 300MB+. Using a Trie can compress that 300MB+ down to, say, 200MB+. Considering machine utilization, in scenarios with plenty of CPU cores you can introduce concurrency—since you saved about 1/3 of the memory, the freed space can be used to load more files concurrently and boost processing speed.
 
-- 如果 CPU 不充足比如单核，可以考虑增加切分的文件大小，原先的 1000 个文件，降为 200 个也就是文件大小扩大两倍，之前 300MB，现在 300\*5 = 1.5G，在 4G 的机器上可以打满内存，减少 IO 次数，减少内核态到用户态的拷贝，也可以提一嘴 DMA。
+- If CPU is limited (e.g., single-core), you can consider increasing the size of the split files—reducing the original 1,000 files to 200 files, i.e., multiplying each file size by 5. Previously each was 300MB; now `300 * 5 = 1.5GB`. On a 4GB machine this fills up memory nicely, reduces disk I/O operations, and reduces kernel-space to user-space copies (you can also drop a quick mention of DMA here!).
 
-## 方法总结
+## Summary
 
-### 分治策略
+### Divide-and-Conquer Strategy
 
-1. 分而治之，进行哈希取余；
-1. 对每个子文件进行 HashSet 统计。
+1. Divide and conquer via hash modulo partitioning;
+2. Use a `HashSet` to process each sub-file.
 
-### 前缀树
+### Trie (Prefix Tree)
 
-1. 利用字符串的公共前缀牺牲速度，来降低内存占用。
+1. Leverage common string prefixes to trade speed for lower memory consumption.

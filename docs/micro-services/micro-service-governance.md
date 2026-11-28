@@ -1,125 +1,125 @@
-# 微服务治理策略
+# Microservices Governance Strategies
 
-## 服务的注册和发现
+## Service Registration and Discovery
 
-解决问题：集中管理服务
+Problem solved: Centrally managing service instances.
 
-解决方法：
+Solutions:
 
--   Eureka
--   Zookeeper
+- Eureka
+- Zookeeper
 
-## 负载均衡
+## Load Balancing
 
-解决问题：降低服务器硬件压力
+Problem solved: Reducing hardware load on individual servers.
 
-解决方法：
+Solutions:
 
--   Nginx
--   Ribbon
+- Nginx
+- Ribbon
 
-## 通讯
+## Communication
 
-解决问题：各个服务之间的沟通桥梁
+Problem solved: Serving as the communication bridge between services.
 
-解决方法：
+Solutions:
 
--   REST（同步）
--   RPC（同步）
--   MQ（异步）
+- REST (Synchronous)
+- RPC (Synchronous)
+- MQ (Asynchronous)
 
-## 配置管理
+## Configuration Management
 
-解决问题：随着服务的增加配置也在增加，如何管理各个服务的配置。
+Problem solved: As the number of services grows, configurations multiply—how do you manage configuration across all services?
 
-解决方法：
+Solutions:
 
--   Nacos
--   Spring Cloud Config
--   Apollo
+- Nacos
+- Spring Cloud Config
+- Apollo
 
-## 容错和服务降级
+## Fault Tolerance and Service Degradation
 
-解决问题：在微服务当中，一个请求经常会涉及到调用几个服务，如果其中某个服务不可以，没有做服务容错的话，极有可能会造成一连串的服务不可用，这就是雪崩效应。
+Problem solved: In microservices, a single request often involves calling multiple services. If one service becomes unavailable and no fault tolerance is in place, it can easily trigger a cascading failure across the entire chain—the **avalanche effect**.
 
-解决方法：
+Solutions:
 
--   Hystrix
+- Hystrix
 
-## 服务依赖关系
+## Service Dependencies
 
-解决问题：多个服务之间来回依赖，启动关系的不明确。
+Problem solved: Mutual/circular dependencies among multiple services and unclear startup ordering.
 
-解决方法：应用分层。
+Solution: Layered application architecture.
 
-## 服务文档
+## Service Documentation
 
-解决问题：降低沟通成本
+Problem solved: Reducing communication overhead between teams.
 
-解决方法：
+Solutions:
 
--   Swagger
--   Java doc
+- Swagger
+- Javadoc
 
-## 服务安全问题
+## Service Security
 
-解决问题：敏感数据的安全性
+Problem solved: Protecting sensitive data.
 
-解决方法：
+Solutions:
 
--   Oauth
--   Shiro
--   Spring Security
+- OAuth
+- Shiro
+- Spring Security
 
-## 流量控制
+## Rate Limiting / Traffic Control
 
-解决问题：避免一个服务上的流量过大拖垮整个服务体系
+Problem solved: Preventing excessive traffic on one service from bringing down the entire service ecosystem.
 
-解决方法：
+Solutions:
 
--   Hystrix
+- Hystrix
 
-## 自动化测试
+## Automated Testing
 
-解决问题：提前预知异常，确定服务是否可用
+Problem solved: Catching exceptions early and verifying whether services are functioning properly.
 
-解决方法：
+Solutions:
 
--   junit
+- JUnit
 
-## 服务上线，下线的流程
+## Service Onboarding and Decommissioning Workflow
 
-解决问题：避免服务随意的上线下线
+Problem solved: Preventing services from being brought online or taken offline arbitrarily.
 
-解决方法：新服务上线需要经过管理人员审核，服务下线需要告知各个调用方进行修改，直到没有调用该服务才可以进行下线。
+Solution: New services must be reviewed and approved by administrators before going live; before decommissioning a service, all callers must be notified to update their code, and the service can only be taken offline once zero traffic remains.
 
-## 兼容性
+## Compatibility
 
-解决问题：服务开发持续进行如何做到兼容。
+Problem solved: Maintaining backward compatibility as service development continues.
 
-解决方法：通过版本号的形式进行管理，修改完成进行回归测试。
+Solution: Manage interfaces using versioning, and run regression tests after making changes.
 
-## 服务编排
+## Service Orchestration
 
-解决问题：解决服务依赖问题的一种方式
+Problem solved: A structured way to manage service dependencies and deployment topology.
 
-解决方法：
+Solutions:
 
--   Docker
--   K8s
+- Docker
+- Kubernetes (K8s)
 
-## 资源调度
+## Resource Scheduling
 
-解决问题：每个服务的资源占用量不同，如何分配
+Problem solved: Each service consumes different amounts of resources—how should resources be allocated?
 
-解决方法：
+Solutions:
 
--   JVM 隔离
--   Classload 隔离
--   硬件隔离
+- JVM isolation
+- ClassLoader isolation
+- Hardware isolation
 
-## 容量规划
+## Capacity Planning
 
-解决问题：随着时间增长，调用逐步增加，什么时候追加机器。
+Problem solved: As call volume grows over time, when should additional servers be provisioned?
 
-解决方法：统计每日调用量和响应时间，根据机器情况设置阈值，超过阈值就可以追加机器。
+Solution: Track daily request volume and response times, set thresholds based on machine capacity, and scale out with additional machines whenever those thresholds are exceeded.

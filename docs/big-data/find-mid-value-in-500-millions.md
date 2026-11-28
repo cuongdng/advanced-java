@@ -1,18 +1,18 @@
-# 如何从 5 亿个数中找出中位数？
+# How to Find the Median Among 500 Million Numbers?
 
-## 题目描述
+## Problem Description
 
-从 5 亿个数中找出中位数。数据排序后，位置在最中间的数就是中位数。当样本数为奇数时，中位数为 第 `(N+1)/2` 个数；当样本数为偶数时，中位数为 第 `N/2` 个数与第 `1+N/2` 个数的均值。
+Find the median among 500 million numbers. After sorting the data, the number sitting right in the middle is the median. When the sample size `N` is odd, the median is the `(N + 1) / 2`-th number; when the sample size `N` is even, the median is the average of the `N / 2`-th number and the `(N / 2) + 1`-th number.
 
-## 解答思路
+## Solution Approach
 
-如果这道题没有内存大小限制，则可以把所有数读到内存中排序后找出中位数。但是最好的排序算法的时间复杂度都为 `O(NlogN)` 。这里使用其他方法。
+If there were no memory limit for this problem, we could read all numbers into memory, sort them, and find the median. However, even the best general comparison-based sorting algorithms have a time complexity of `O(N log N)`. Here, we will use other approaches.
 
-### 方法一：双堆法
+### Method 1: Dual-Heap Approach
 
-维护两个堆，一个大顶堆，一个小顶堆。大顶堆中最大的数**小于等于**小顶堆中最小的数；保证这两个堆中的元素个数的差不超过 1。
+Maintain two heaps: one max-heap and one min-heap. The largest number in the max-heap must be **less than or equal to** the smallest number in the min-heap, and the size difference between the two heaps must never exceed 1.
 
-若数据总数为**偶数**，当这两个堆建好之后，**中位数就是这两个堆顶元素的平均值**。当数据总数为**奇数**时，根据两个堆的大小，**中位数一定在数据多的堆的堆顶**。
+Once both heaps are built: if the total number of elements is **even**, **the median is the average of the two heap tops**. If the total number of elements is **odd**, **the median is at the top of whichever heap has more elements**.
 
 ```java
 class MedianFinder {
@@ -53,24 +53,24 @@ class MedianFinder {
 }
 ```
 
-> 见 [LeetCode No.295](https://leetcode.com/problems/find-median-from-data-stream/)
+> See [LeetCode No.295](https://leetcode.com/problems/find-median-from-data-stream/)
 
-以上这种方法，需要把所有数据都加载到内存中。当数据量很大时，就不能这样了，因此，这种方法**适用于数据量较小的情况**。5 亿个数，每个数字占用 4B，总共需要 2G 内存。如果可用内存不足 2G，就不能使用这种方法了，下面介绍另一种方法。
+This approach requires loading all data into memory. When the data volume is huge, that stops working, so this method is **suitable for smaller datasets**. For 500 million numbers, each taking 4B, you need 2GB of memory in total. If available memory is less than 2GB, you can't use this method—let's look at another approach below.
 
-### 方法二：分治法
+### Method 2: Divide and Conquer
 
-分治法的思想是把一个大的问题逐渐转换为规模较小的问题来求解。
+The idea behind divide and conquer is to gradually break a large problem down into smaller-scale problems to solve.
 
-对于这道题，顺序读取这 5 亿个数字，对于读取到的数字 num，如果它对应的二进制中最高位为 1，则把这个数字写到 f1 中，否则写入 f0 中。通过这一步，可以把这 5 亿个数划分为两部分，而且 f0 中的数都大于 f1 中的数（最高位是符号位）。
+For this problem, sequentially read the 500 million numbers. For each number `num` read, if the highest bit (MSB) of its binary representation is `1`, write it to file `f1`; otherwise, write it to file `f0`. Through this step, we partition the 500 million numbers into two parts, and every number in `f0` is greater than every number in `f1` (since the highest bit is the sign bit for signed integers).
 
-划分之后，可以非常容易地知道中位数是在 f0 还是 f1 中。假设 f1 中有 1 亿个数，那么中位数一定在 f0 中，且是在 f0 中，从小到大排列的第 1.5 亿个数与它后面的一个数的平均值。
+After partitioning, it is very easy to know whether the median lies in `f0` or `f1`. Suppose `f1` contains 100 million numbers; then the median must lie in `f0`, and specifically it is the average of the 150-millionth smallest number in `f0` and the number immediately following it.
 
-> **提示**，5 亿数的中位数是第 2.5 亿与右边相邻一个数求平均值。若 f1 有一亿个数，那么中位数就是 f0 中从第 1.5 亿个数开始的两个数求得的平均值。
+> **Tip**: The median of 500 million numbers is the average of the 250-millionth number and the adjacent number to its right. If `f1` has 100 million numbers, then the median is the average of the two numbers starting from the 150-millionth number in `f0`.
 
-对于 f0 可以用次高位的二进制继续将文件一分为二，如此划分下去，直到划分后的文件可以被加载到内存中，把数据加载到内存中以后直接排序，找出中位数。
+For `f0`, we can continue splitting the file in two using the second-highest binary bit, and keep partitioning bit by bit like this until the resulting partition file is small enough to be loaded into memory. Once loaded into memory, simply sort it and find the median.
 
-> **注意**，当数据总数为偶数，如果划分后两个文件中的数据有相同个数，那么中位数就是数据较小的文件中的最大值与数据较大的文件中的最小值的平均值。
+> **Note**: When the total number of elements is even, if after partitioning the two files happen to have the exact same count of numbers, then the median is the average of the maximum value in the smaller-numbers file and the minimum value in the larger-numbers file.
 
-## 方法总结
+## Summary
 
-分治法，真香！
+Divide and conquer is awesome!

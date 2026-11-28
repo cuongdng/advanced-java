@@ -1,21 +1,21 @@
-# Redis 的并发竞争问题
+# Concurrent Contention Issues in Redis
 
-## 面试题
+## Interview Questions
 
-Redis 的并发竞争问题是什么？如何解决这个问题？了解 Redis 事务的 CAS 方案吗？
+What is the concurrent contention problem in Redis? How do you solve it? Are you familiar with CAS-based optimistic locking using Redis transactions?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-这个也是线上非常常见的一个问题，就是**多客户端同时并发写**一个 key，可能本来应该先到的数据后到了，导致数据版本错了；或者是多客户端同时获取一个 key，修改值之后再写回去，只要顺序错了，数据就错了。
+This is another very common production issue: **multiple clients concurrently writing** to the same key—packets that should have arrived earlier arrive later, resulting in a stale data version overwriting newer data; or multiple clients read the same key, modify its value, and write it back—and if the ordering gets scrambled, the data ends up corrupted.
 
-而且 Redis 自己就有天然解决这个问题的 CAS 类的乐观锁方案。
+Moreover, Redis naturally has a built-in CAS-style optimistic locking mechanism to handle this.
 
-## 面试题剖析
+## Deep Dive
 
-某个时刻，多个系统实例都去更新某个 key。可以基于 zookeeper 实现分布式锁。每个系统通过 zookeeper 获取分布式锁，确保同一时间，只能有一个系统实例在操作某个 key，别人都不允许读和写。
+At a given moment, multiple system instances all try to update the same key. You can implement a distributed lock using ZooKeeper: each instance acquires the distributed lock from ZooKeeper first, ensuring that at any moment only one system instance can operate on that key, while nobody else is allowed to read or write it.
 
 ![zookeeper-distributed-lock](./images/zookeeper-distributed-lock.png)
 
-你要写入缓存的数据，都是从 mysql 里查出来的，都得写入 mysql 中，写入 mysql 中的时候必须保存一个时间戳，从 mysql 查出来的时候，时间戳也查出来。
+Everything you write to the cache originally comes from MySQL and gets written to MySQL as well. Whenever you write to MySQL, store a timestamp alongside it; whenever you query from MySQL, fetch that timestamp too.
 
-每次要**写之前，先判断**一下当前这个 value 的时间戳是否比缓存里的 value 的时间戳要新。如果是的话，那么可以写，否则，就不能用旧的数据覆盖新的数据。
+Before **every write to the cache, check first** whether the timestamp of your current value is newer than the timestamp of the value already in the cache. If it is, go ahead and write; otherwise, do not overwrite newer data with stale data.

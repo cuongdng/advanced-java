@@ -1,17 +1,17 @@
-# 如何找出某一天访问百度网站最多的 IP？
+# How to Find the IP Address That Visited Baidu the Most on a Given Day?
 
-## 题目描述
+## Problem Description
 
-现有海量日志数据保存在一个超大文件中，该文件无法直接读入内存，要求从中提取某天访问百度次数最多的那个 IP。
+Given massive log data stored in an ultra-large file that cannot be read directly into memory, extract the single IP address that visited Baidu the most times on a specific day.
 
-## 解答思路
+## Solution Approach
 
-这道题只关心某一天访问百度最多的 IP，因此，可以首先对文件进行一次遍历，把这一天访问百度 IP 的相关信息记录到一个单独的大文件中。接下来采用的方法与上一题一样，大致就是先对 IP 进行哈希映射，接着使用 HashMap 统计重复 IP 的次数，最后计算出重复次数最多的 IP。
+This problem only cares about the IP address that visited Baidu the most on a particular day. Therefore, we can first do a single pass over the file and write all log entries related to IPs visiting Baidu on that day into a separate large file. Next, the approach is the exact same as the previous problem: roughly speaking, hash-partition the IPs first, then use a `HashMap` to count occurrences of duplicate IPs, and finally compute the IP with the highest count.
 
-> 注：这里只需要找出出现次数最多的 IP，可以不必使用堆，直接用一个变量 max 即可。
+> Note: Since we only need to find the single most frequent IP here, we don't even need a heap—just a single `max` variable will do.
 
-## 方法总结
+## Summary
 
-1. 分而治之，进行哈希取余；
-2. 使用 HashMap 统计频数；
-3. 求解**最大**的 TopN 个，用**小顶堆**；求解**最小**的 TopN 个，用**大顶堆**。
+1. Divide and conquer via hash modulo partitioning;
+2. Use a `HashMap` to count frequencies;
+3. To find the **largest** Top N elements, use a **min-heap**; to find the **smallest** Top N elements, use a **max-heap**.

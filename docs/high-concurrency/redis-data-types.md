@@ -1,23 +1,23 @@
-# Redis 数据类型和使用场景
+# Redis Data Types and Use Cases
 
-## 面试题
+## Interview Questions
 
-Redis 都有哪些数据类型？分别在哪些场景下使用比较合适？
+What data types does Redis have? Which scenarios are each of them best suited for?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-除非是面试官感觉看你简历，是工作 3 年以内的比较初级的同学，可能对技术没有很深入的研究，面试官才会问这类问题。否则，在宝贵的面试时间里，面试官实在不想多问。
+Unless the interviewer looks at your resume and sees a relatively junior candidate with under 3 years of experience—someone who may not have studied the tech deeply yet—they won't normally spend time on this kind of question. Otherwise, with interview time being so precious, the interviewer really doesn't want to dwell on basics.
 
-其实问这个问题，主要有两个原因：
+There are really two reasons for asking this:
 
--   看看你到底有没有全面的了解 Redis 有哪些功能，一般怎么来用，啥场景用什么，就怕你别就会最简单的 KV 操作；
--   看看你在实际项目里都怎么玩儿过 Redis。
+-   To see if you genuinely have a comprehensive understanding of Redis's capabilities, how they're generally used, and what fits which scenario—just in case all you know is basic KV operations;
+-   To see how you've actually used Redis in real projects.
 
-要是你回答的不好，没说出几种数据类型，也没说什么场景，你完了，面试官对你印象肯定不好，觉得你平时就是做个简单的 set 和 get。
+If you fumble this—failing to list several data types or explain any use cases—you're toast. The interviewer will immediately assume all you ever do at work is simple `set` and `get`.
 
-## 面试题剖析
+## Deep Dive
 
-Redis 主要有以下几种数据类型：
+Redis primarily has the following data types:
 
 -   Strings
 -   Hashes
@@ -25,11 +25,11 @@ Redis 主要有以下几种数据类型：
 -   Sets
 -   Sorted Sets
 
-> Redis 除了这 5 种数据类型之外，还有 Bitmaps、HyperLogLogs、Streams 等。
+> Beyond these 5 data types, Redis also has Bitmaps, HyperLogLogs, Streams, and more.
 
 ### Strings
 
-这是最简单的类型，就是普通的 set 和 get，做简单的 KV 缓存。
+This is the simplest type—just ordinary `set` and `get` for basic KV caching.
 
 ```bash
 set college szu
@@ -37,7 +37,7 @@ set college szu
 
 ### Hashes
 
-这个是类似 map 的一种结构，这个一般就是可以将结构化的数据，比如一个对象（前提是**这个对象没嵌套其他的对象**）给缓存在 Redis 里，然后每次读写缓存的时候，可以就操作 hash 里的**某个字段**。
+This is a map-like structure. You typically use it to cache structured data—like an object (provided **the object doesn't nest other objects**)—in Redis, so every time you read or write the cache, you can operate on just a **specific field** inside the hash.
 
 ```bash
 hset person name bingo
@@ -56,18 +56,18 @@ hget person name
 
 ### Lists
 
-Lists 是有序列表，这个可以玩儿出很多花样。
+Lists are ordered lists, and you can do all kinds of neat tricks with them.
 
-比如可以通过 list 存储一些列表型的数据结构，类似粉丝列表、文章的评论列表之类的东西。
+For example, you can store list-like data structures such as follower lists or article comment lists.
 
-比如可以通过 lrange 命令，读取某个闭区间内的元素，可以基于 list 实现分页查询，这个是很棒的一个功能，基于 Redis 实现简单的高性能分页，可以做类似微博那种下拉不断分页的东西，性能高，就一页一页走。
+Or you can use the `lrange` command to read elements within a closed interval, enabling paginated queries on top of a list. That's a super handy feature—you can implement simple, high-performance pagination on Redis, like Weibo's infinite pull-to-paginate feeds, running fast page by page.
 
 ```bash
-# 0开始位置，-1结束位置，结束位置为-1时，表示列表的最后一个位置，即查看所有。
+# 0 is the start index, -1 is the end index; -1 means the last element of the list, i.e., view all.
 lrange mylist 0 -1
 ```
 
-比如可以搞个简单的消息队列，从 list 头怼进去，从 list 尾巴那里弄出来。
+You can also rig up a simple message queue—shove items in from the head of the list and pop them out from the tail.
 
 ```bash
 lpush mylist 1
@@ -80,52 +80,52 @@ rpop mylist
 
 ### Sets
 
-Sets 是无序集合，自动去重。
+Sets are unordered collections with automatic deduplication.
 
-直接基于 set 将系统里需要去重的数据扔进去，自动就给去重了，如果你需要对一些数据进行快速的全局去重，你当然也可以基于 jvm 内存里的 HashSet 进行去重，但是如果你的某个系统部署在多台机器上呢？得基于 Redis 进行全局的 set 去重。
+You can toss data that needs deduplication straight into a set and let it deduplicate automatically. Sure, you could deduplicate quickly in JVM memory using a `HashSet`, but what if your system is deployed across multiple machines? Then you need Redis for global set deduplication.
 
-可以基于 set 玩儿交集、并集、差集的操作，比如交集吧，可以把两个人的粉丝列表整一个交集，看看俩人的共同好友是谁？对吧。
+You can also do intersections, unions, and differences on sets. Take intersection, for example: intersect two people's follower lists to find their mutual friends, right?
 
-把两个大 V 的粉丝都放在两个 set 中，对两个 set 做交集。
+Put two influencers' followers into two sets and compute the intersection between them.
 
 ```bash
-#-------操作一个set-------
-# 添加元素
+#-------Operating on a single set-------
+# Add an element
 sadd mySet 1
 
-# 查看全部元素
+# View all elements
 smembers mySet
 
-# 判断是否包含某个值
+# Check if a value is present
 sismember mySet 3
 
-# 删除某个/些元素
+# Remove one or more elements
 srem mySet 1
 srem mySet 2 4
 
-# 查看元素个数
+# Get the number of elements
 scard mySet
 
-# 随机删除一个元素
+# Remove and return a random element
 spop mySet
 
-#-------操作多个set-------
-# 将一个set的元素移动到另外一个set
+#-------Operating on multiple sets-------
+# Move an element from one set to another
 smove yourSet mySet 2
 
-# 求两set的交集
+# Intersection of two sets
 sinter yourSet mySet
 
-# 求两set的并集
+# Union of two sets
 sunion yourSet mySet
 
-# 求在yourSet中而不在mySet中的元素
+# Elements in yourSet that are not in mySet
 sdiff yourSet mySet
 ```
 
 ### Sorted Sets
 
-Sorted Sets 是排序的 set，去重但可以排序，写进去的时候给一个分数，自动根据分数排序。
+Sorted Sets are ordered sets—deduplicated *and* sortable. You supply a score when writing an element, and it automatically sorts by score.
 
 ```bash
 zadd board 85 zhangsan
@@ -133,9 +133,9 @@ zadd board 72 lisi
 zadd board 96 wangwu
 zadd board 63 zhaoliu
 
-# 获取排名前三的用户（默认是升序，所以需要 rev 改为降序）
+# Get the top-ranked users (ascending by default, so use rev for descending)
 zrevrange board 0 3
 
-# 获取某用户的排名
+# Get the rank of a specific user
 zrank board zhaoliu
 ```

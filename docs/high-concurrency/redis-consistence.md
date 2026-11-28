@@ -1,47 +1,47 @@
-# 缓存与数据库一致性问题
+# Cache and Database Consistency Issues
 
-## 面试题
+## Interview Questions
 
-如何保证缓存与数据库的双写一致性？
+How do you guarantee dual-write consistency between cache and database?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-你只要用缓存，就可能会涉及到缓存与数据库双存储双写，你只要是双写，就一定会有数据一致性的问题，那么你如何解决一致性问题？
+As soon as you use a cache, you run into dual storage and dual writes across the cache and the database. And whenever you do dual writes, data consistency problems are inevitable—so how do you solve them?
 
-## 面试题剖析
+## Deep Dive
 
-一般来说，如果允许缓存可以稍微的跟数据库偶尔有不一致的情况，也就是说如果你的系统**不是严格要求** “缓存+数据库” 必须保持一致性的话，最好不要做这个方案，即：**读请求和写请求串行化**，串到一个**内存队列**里去。
+Generally speaking, if your system can tolerate occasional brief inconsistency between the cache and the database—meaning your system **does not strictly require** "cache + database" to stay 100% consistent at all times—it's best *not* to use the heavy approach of **serializing read and write requests** through an **in-memory queue**.
 
-串行化可以保证一定不会出现不一致的情况，但是它也会导致系统的吞吐量大幅度降低，用比正常情况下多几倍的机器去支撑线上的一个请求。
+Serialization guarantees inconsistency will never happen, sure, but it also slashes system throughput, forcing you to burn several times as many machines just to handle production traffic.
 
 ### Cache Aside Pattern
 
-最经典的缓存+数据库读写的模式，就是 Cache Aside Pattern。
+The most classic read/write pattern for cache + database is the **Cache Aside Pattern**:
 
--   读的时候，先读缓存，缓存没有的话，就读数据库，然后取出数据后放入缓存，同时返回响应。
--   更新的时候，**先更新数据库，然后再删除缓存**。
+-   **On reads**: Read the cache first. If the cache misses, read from the database, put the fetched data into the cache, and return the response.
+-   **On updates**: **Update the database first, then delete the cache.**
 
-**为什么是删除缓存，而不是更新缓存？**
+**Why delete the cache instead of updating it?**
 
-原因很简单，很多时候，在复杂点的缓存场景，缓存不单单是数据库中直接取出来的值。
+The reason is simple: in real-world, slightly complex caching scenarios, a cached value isn't always just a raw row pulled straight from a database table.
 
-比如可能更新了某个表的一个字段，然后其对应的缓存，是需要查询另外两个表的数据并进行运算，才能计算出缓存最新的值的。
+For example, updating one column in one table might mean its corresponding cache entry has to query two other tables and run some calculations before producing the latest cached value.
 
-另外更新缓存的代价有时候是很高的。是不是说，每次修改数据库的时候，都一定要将其对应的缓存更新一份？也许有的场景是这样，但是对于**比较复杂的缓存数据计算的场景**，就不是这样了。如果你频繁修改一个缓存涉及的多个表，缓存也频繁更新。但是问题在于，**这个缓存到底会不会被频繁访问到？**
+On top of that, updating the cache can be expensive. Should every single database modification really trigger an update to the corresponding cache entry? Maybe in simple cases, yes—but for **scenarios with complex cache computation**, no way. Suppose you frequently modify multiple tables tied to a cache key, and you also keep updating the cache every time. The real question is: **is that cache entry even being read frequently?**
 
-举个栗子，一个缓存涉及的表的字段，在 1 分钟内就修改了 20 次，或者是 100 次，那么缓存更新 20 次、100 次；但是这个缓存在 1 分钟内只被读取了 1 次，有**大量的冷数据**。实际上，如果你只是删除缓存的话，那么在 1 分钟内，这个缓存不过就重新计算一次而已，开销大幅度降低。**用到缓存才去算缓存。**
+For example, suppose fields in tables tied to a cache entry are modified 20 or 100 times in 1 minute, causing the cache to be recomputed and updated 20 or 100 times—yet that cache entry is only read **once** in that entire minute, meaning there's **a ton of cold data**. If you simply *delete* the cache entry instead, then within that minute the cache is only recomputed **once**, slashing overhead dramatically. **Only compute the cache when it's actually used.**
 
-其实删除缓存，而不是更新缓存，就是一个 lazy 计算的思想，不要每次都重新做复杂的计算，不管它会不会用到，而是让它到需要被使用的时候再重新计算。像 mybatis，hibernate，都有懒加载思想。查询一个部门，部门带了一个员工的 list，没有必要说每次查询部门，都把里面的 1000 个员工的数据也同时查出来啊。80% 的情况，查这个部门，就只是要访问这个部门的信息就可以了。先查部门，同时要访问里面的员工，那么这个时候只有在你要访问里面的员工的时候，才会去数据库里面查询 1000 个员工。
+Deleting rather than updating the cache is really just lazy evaluation—don't redo expensive calculations on every write regardless of whether anyone needs the result; wait until someone actually requests it to recompute. Just like MyBatis and Hibernate use lazy loading: when you query a department that has a list of 1,000 employees, there's no reason to fetch all 1,000 employees every single time you query the department. 80% of the time, the caller only wants the department info itself—so you fetch the department first, and only query the 1,000 employees from the database if the caller actually accesses them.
 
-### 最初级的缓存不一致问题及解决方案
+### Basic Cache Inconsistency Problem and Solutions
 
-问题：先更新数据库，再删除缓存。如果删除缓存失败了，那么会导致数据库中是新数据，缓存中是旧数据，数据就出现了不一致。
+The problem: You update the database first, then delete the cache. If deleting the cache fails, the database ends up with the new data while the cache still holds the old data—causing data inconsistency.
 
 ![redis-junior-inconsistent](./images/redis-junior-inconsistent.png)
 
-解决思路 1：先删除缓存，再更新数据库。如果数据库更新失败了，那么数据库中是旧数据，缓存中是空的，那么数据不会不一致。因为读的时候缓存没有，所以去读了数据库中的旧数据，然后更新到缓存中。
+**Approach 1**: Delete the cache first, then update the database. If updating the database fails, the database still holds the old data and the cache is empty, so there is no inconsistency—the next read misses the cache, reads the old data from the database, and repopulates the cache.
 
-解决思路 2：延时双删。依旧是先更新数据库，再删除缓存，唯一不同的是，我们把这个删除的动作，在不久之后再执行一次，比如 5s 之后。
+**Approach 2**: Delayed double deletion. You still update the database first and delete the cache, with one twist: you run that delete action a second time shortly afterward—say, 5 seconds later.
 
 ```java
 public void set(key, value) {
@@ -53,66 +53,66 @@ public void set(key, value) {
 }
 ```
 
-删除的动作，可以有多种选择，比如：1. 使用 `DelayQueue`，会随着 JVM 进程的死亡，丢失更新的风险；2. 放在 `MQ`，但编码复杂度为增加。总之，我们需要综合各种因素去做设计，选择一个最合理的解决方案。
+You have several ways to schedule that second delete: 1. Using a `DelayQueue`—though if the JVM process dies, you risk losing the update; 2. Putting it on a Message Queue (`MQ`)—which adds coding complexity. In short, you need to weigh all factors and pick the most reasonable design for your system.
 
-### 比较复杂的数据不一致问题分析
+### Deep Dive into Complex Data Inconsistency
 
-数据发生了变更，先删除了缓存，然后要去修改数据库，此时还没修改。一个请求过来，去读缓存，发现缓存空了，去查询数据库，**查到了修改前的旧数据**，放到了缓存中。随后数据变更的程序完成了数据库的修改。完了，数据库和缓存中的数据不一样了...
+Suppose data changes: Thread A deletes the cache first and is about to update the database, but hasn't updated it yet. Meanwhile, a read request (Thread B) arrives, checks the cache, sees it's empty, queries the database, **reads the stale pre-update data**, and writes it back into the cache. Then Thread A finishes updating the database. Oops—now the database and the cache are out of sync...
 
-**为什么上亿流量高并发场景下，缓存会出现这个问题？**
+**Why does this bug show up under high-concurrency traffic with hundreds of millions of requests?**
 
-只有在对一个数据在并发的进行读写的时候，才可能会出现这种问题。其实如果说你的并发量很低的话，特别是读并发很低，每天访问量就 1 万次，那么很少的情况下，会出现刚才描述的那种不一致的场景。但是问题是，如果每天的是上亿的流量，每秒并发读是几万，每秒只要有数据更新的请求，就**可能会出现上述的数据库+缓存不一致的情况**。
+This race condition only occurs when reads and writes happen concurrently on the same piece of data. If your concurrency is low—especially read concurrency, say 10,000 visits a day—this inconsistency scenario almost never happens. But if you get hundreds of millions of requests a day and tens of thousands of concurrent reads per second, the moment any write request updates data every second, **the database + cache inconsistency described above becomes very likely**.
 
-**解决方案如下：**
+**Here is the solution:**
 
-更新数据的时候，根据**数据的唯一标识**，将操作路由之后，发送到一个 jvm 内部队列中。读取数据的时候，如果发现数据不在缓存中，那么将重新执行“读取数据+更新缓存”的操作，根据唯一标识路由之后，也发送到同一个 jvm 内部队列中。
+When updating data, route the operation based on the **unique identifier of the data** into an in-JVM queue. When reading data, if it's not found in the cache, route the "read data + update cache" operation—using the same unique identifier—into the **exact same** in-JVM queue.
 
-一个队列对应一个工作线程，每个工作线程**串行**拿到对应的操作，然后一条一条的执行。这样的话，一个数据变更的操作，先删除缓存，然后再去更新数据库，但是还没完成更新。此时如果一个读请求过来，没有读到缓存，那么可以先将缓存更新的请求发送到队列中，此时会在队列中积压，然后同步等待缓存更新完成。
+Each queue maps to one worker thread, and each worker thread pulls operations **serially** and executes them one by one. That way, when a write operation deletes the cache and begins updating the database (not finished yet), and a read request arrives and misses the cache, the cache-update request goes into the queue, backs up behind the in-flight write, and the read request waits synchronously for the cache update to finish.
 
-这里有一个**优化点**，一个队列中，其实**多个更新缓存请求串在一起是没意义的**，因此可以做过滤，如果发现队列中已经有一个更新缓存的请求了，那么就不用再放个更新请求操作进去了，直接等待前面的更新操作请求完成即可。
+There's a nice **optimization** here: having **multiple queued cache-update requests stacked together** in one queue makes no sense. So you can deduplicate/filter them: if there is already a cache-update request sitting in the queue, don't enqueue another one—just wait for the earlier update operation to finish.
 
-待那个队列对应的工作线程完成了上一个操作的数据库的修改之后，才会去执行下一个操作，也就是缓存更新的操作，此时会从数据库中读取最新的值，然后写入缓存中。
+Only after the worker thread for that queue finishes the previous database update does it execute the next operation—the cache update—at which point it reads the latest value from the database and writes it to the cache.
 
-如果请求还在等待时间范围内，不断轮询发现可以取到值了，那么就直接返回；如果请求等待的时间超过一定时长，那么这一次直接从数据库中读取当前的旧值。
+If the read request is still within its wait timeout and keeps polling until it sees the value appear, it returns it directly; if the wait exceeds a threshold, it falls back to reading the current value directly from the database.
 
-高并发的场景下，该解决方案要注意的问题：
+Things to watch out for with this solution under high concurrency:
 
--   读请求长时阻塞
+-   **Long blocking on read requests**
 
-由于读请求进行了非常轻度的异步化，所以一定要注意读超时的问题，每个读请求必须在超时时间范围内返回。
+Because read requests become lightly asynchronous, you must pay close attention to read timeouts—every read request has to return within its timeout window.
 
-该解决方案，最大的风险点在于说，**可能数据更新很频繁**，导致队列中积压了大量更新操作在里面，然后**读请求会发生大量的超时**，最后导致大量的请求直接走数据库。务必通过一些模拟真实的测试，看看更新数据的频率是怎样的。
+The biggest risk of this solution is **very frequent data updates**, causing a huge backlog of update operations in the queue, which makes **read requests time out en masse** and forces a flood of requests straight to the database. Be sure to run realistic simulations to measure your actual data update frequency.
 
-另外一点，因为一个队列中，可能会积压针对多个数据项的更新操作，因此需要根据自己的业务情况进行测试，可能需要**部署多个服务**，每个服务分摊一些数据的更新操作。如果一个内存队列里居然会挤压 100 个商品的库存修改操作，每个库存修改操作要耗费 10ms 去完成，那么最后一个商品的读请求，可能等待 10 \* 100 = 1000ms = 1s 后，才能得到数据，这个时候就导致**读请求的长时阻塞**。
+Also, because a single queue can accumulate update operations for multiple different items, you need to benchmark based on your business workload—you may need to **deploy multiple service instances**, each handling updates for a subset of items. Suppose one in-memory queue backs up 100 inventory-update operations for products, and each takes 10ms to complete; then a read request for the last product would have to wait `10 * 100 = 1000ms = 1s` before getting data, resulting in **long read blocking**.
 
-一定要做根据实际业务系统的运行情况，去进行一些压力测试，和模拟线上环境，去看看最繁忙的时候，内存队列可能会挤压多少更新操作，可能会导致最后一个更新操作对应的读请求，会 hang 多少时间，如果读请求在 200ms 返回，如果你计算过后，哪怕是最繁忙的时候，积压 10 个更新操作，最多等待 200ms，那还可以的。
+You must run load tests and simulate production based on real traffic patterns to check how many update operations can pile up in an in-memory queue at peak load and how long the last corresponding read request might hang. If your read SLA is 200ms and your math shows that even at peak load at most 10 updates queue up (200ms max wait), you're in good shape.
 
-**如果一个内存队列中可能积压的更新操作特别多**，那么你就要**加机器**，让每个机器上部署的服务实例处理更少的数据，那么每个内存队列中积压的更新操作就会越少。
+**If too many update operations can back up in one in-memory queue**, then you need to **add more machines** so each service instance handles fewer items, keeping the backlog per queue small.
 
-其实根据之前的项目经验，一般来说，数据的写频率是很低的，因此实际上正常来说，在队列中积压的更新操作应该是很少的。像这种针对读高并发、读缓存架构的项目，一般来说写请求是非常少的，每秒的 QPS 能到几百就不错了。
+In practice, based on real project experience, data write frequency is usually quite low, so the backlog in any queue is normally tiny. In read-heavy, cache-backed architectures, write requests are typically rare—getting a few hundred write QPS per second is already a lot.
 
-我们来**实际粗略测算一下**。
+Let's do a **quick back-of-the-envelope calculation**:
 
-如果一秒有 500 的写操作，如果分成 5 个时间片，每 200ms 就 100 个写操作，放到 20 个内存队列中，每个内存队列，可能就积压 5 个写操作。每个写操作性能测试后，一般是在 20ms 左右就完成，那么针对每个内存队列的数据的读请求，也就最多 hang 一会儿，200ms 以内肯定能返回了。
+Suppose there are 500 writes per second. Split into 5 slices per second, that's 100 writes every 200ms. Distributed across 20 in-memory queues, each queue gets at most ~5 write operations. If benchmarking shows each write finishes in around 20ms, then a read request hitting one of those queues only hangs briefly and easily returns within 200ms.
 
-经过刚才简单的测算，我们知道，单机支撑的写 QPS 在几百是没问题的，如果写 QPS 扩大了 10 倍，那么就扩容机器，扩容 10 倍的机器，每个机器 20 个队列。
+From that quick math, a single machine handles a few hundred write QPS without breaking a sweat. If write QPS grows 10x, scale out 10x as many machines, each with 20 queues.
 
--   读请求并发量过高
+-   **Excessive read concurrency**
 
-这里还必须做好压力测试，确保恰巧碰上上述情况的时候，还有一个风险，就是突然间大量读请求会在几十毫秒的延时 hang 在服务上，看服务能不能扛的住，需要多少机器才能扛住最大的极限情况的峰值。
+You also need thorough load testing to check another risk under the scenario above: a sudden burst of read requests hanging on the service for a few dozen milliseconds—can your service survive it, and how many machines does it take to absorb the worst-case peak?
 
-但是因为并不是所有的数据都在同一时间更新，缓存也不会同一时间失效，所以每次可能也就是少数数据的缓存失效了，然后那些数据对应的读请求过来，并发量应该也不会特别大。
+That said, because not all data updates at the exact same instant and caches don't all expire simultaneously, usually only a small subset of items have their caches invalidated at any moment, so read concurrency targeting those specific items shouldn't be huge.
 
--   多服务实例部署的请求路由
+-   **Request routing across multiple service instances**
 
-可能这个服务部署了多个实例，那么必须**保证**说，执行数据更新操作，以及执行缓存更新操作的请求，都通过 Nginx 服务器**路由到相同的服务实例上**。
+If the service is deployed across multiple instances, you must **guarantee** that both data-update requests and cache-update requests for the same item are **routed by Nginx to the exact same service instance**.
 
-比如说，对同一个商品的读写请求，全部路由到同一台机器上。可以自己去做服务间的按照某个请求参数的 hash 路由，也可以用 Nginx 的 hash 路由功能等等。
+For example, all read and write requests for the same product must route to the same machine—either via custom hash routing between services based on a request parameter, or via Nginx's hash-based routing.
 
--   热点商品的路由问题，导致请求的倾斜
+-   **Hot-item routing causing traffic skew**
 
-万一某个商品的读写请求特别高，全部打到相同的机器的相同的队列里面去了，可能会造成某台机器的压力过大。就是说，因为只有在商品数据更新的时候才会清空缓存，然后才会导致读写并发，所以其实要根据业务系统去看，如果更新频率不是太高的话，这个问题的影响并不是特别大，但是的确可能某些机器的负载会高一些。
+What if read/write traffic for one super-hot product is huge and all of it hits the same queue on the same machine, overloading that node? Remember that the cache is only cleared when the product data is actually updated, which is the only window where concurrent read/write contention hits that queue. So depending on your business, if update frequency isn't too high, the impact isn't severe—though certain machines may indeed see slightly higher load.
 
 ---
 
-关于这道面试题的详细讨论，见 [#54](https://github.com/doocs/advanced-java/issues/54)。
+For a detailed discussion of this interview question, see [#54](https://github.com/doocs/advanced-java/issues/54).

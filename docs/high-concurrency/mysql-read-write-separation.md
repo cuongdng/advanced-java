@@ -1,52 +1,51 @@
-# 如何实现读写分离？
+# How Do You Implement Read-Write Separation?
 
-## 面试题
+## Interview Questions
 
-你们有没有做 MySQL 读写分离？如何实现 MySQL 的读写分离？MySQL 主从复制原理的是啥？如何解决 MySQL 主从同步的延时问题？
+Have you implemented MySQL read-write separation? How do you implement MySQL read-write separation? How does MySQL master-slave replication work under the hood? How do you solve MySQL master-slave replication lag?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-高并发这个阶段，肯定是需要做读写分离的，啥意思？因为实际上大部分的互联网公司，一些网站，或者是 app，其实都是读多写少。所以针对这个情况，就是写一个主库，但是主库挂多个从库，然后从多个从库来读，那不就可以支撑更高的读并发压力了吗？
+Once you're dealing with high concurrency, read-write separation is pretty much mandatory. Why? Because for most internet companies—websites, mobile apps, you name it—traffic is heavily **read-heavy and write-light**. So the natural setup is to write to one master database, attach multiple slave (replica) databases to it, and serve read queries across those multiple slaves—instantly boosting your read concurrency capacity, right?
 
-## 面试题剖析
+## Deep Dive
 
-### 如何实现 MySQL 的读写分离？
+### How Do You Implement MySQL Read-Write Separation?
 
-其实很简单，就是基于主从复制架构，简单来说，就搞一个主库，挂多个从库，然后我们就单单只是写主库，然后主库会自动把数据给同步到从库上去。
+It's actually very straightforward: it's built on **master-slave replication** architecture. Simply put, you set up one master database with multiple slave databases attached to it. Your application sends all writes strictly to the master, and the master automatically replicates the changes over to the slaves, which handle reads.
 
-### MySQL 主从复制原理的是啥？
+### How Does MySQL Master-Slave Replication Work?
 
-主库将变更写入 binlog 日志，然后从库连接到主库之后，从库有一个 IO 线程，将主库的 binlog 日志拷贝到自己本地，写入一个 relay 中继日志中。接着从库中有一个 SQL 线程会从中继日志读取 binlog，然后执行 binlog 日志中的内容，也就是在自己本地再次执行一遍 SQL，这样就可以保证自己跟主库的数据是一样的。
+The master writes every data change to its binary log (**binlog**). After a slave connects to the master, an **I/O thread** on the slave copies the master's binlog events over the network and writes them into its local **relay log**. Then, an **SQL thread** on the slave reads events from the relay log and replays them—essentially re-executing those SQL changes locally—so the slave's data stays consistent with the master's.
 
 ![mysql-master-slave](./images/mysql-master-slave.png)
 
-这里有一个非常重要的一点，就是从库同步主库数据的过程是串行化的，也就是说主库上并行的操作，在从库上会串行执行。所以这就是一个非常重要的点了，由于从库从主库拷贝日志以及串行执行 SQL 的特点，在高并发场景下，从库的数据一定会比主库慢一些，是**有延时**的。所以经常出现，刚写入主库的数据可能是读不到的，要过几十毫秒，甚至几百毫秒才能读取到。
+Here's a crucial detail: on a single-threaded slave, applying events from the master is **serialized**—meaning concurrent writes executed in parallel on the master get replayed one by one on the slave. Because the slave has to copy logs over the network and execute SQL serially, under high concurrency the slave *will* lag behind the master—there is **replication lag**. That's why it's super common to write something to the master and immediately try to read it from a slave, only to find it isn't there yet until tens or even hundreds of milliseconds later.
 
-而且这里还有另外一个问题，就是如果主库突然宕机，然后恰好数据还没同步到从库，那么有些数据可能在从库上是没有的，有些数据可能就丢失了。
+And there's another catch: if the master suddenly crashes before recent binlog events finish replicating to the slaves, those latest changes won't exist on the slaves—meaning data could be lost.
 
-所以 MySQL 实际上在这一块有两个机制，一个是**半同步复制**，用来解决主库数据丢失问题；一个是**并行复制**，用来解决主从同步延时问题。
+To address these two issues, MySQL provides two mechanisms: **semi-synchronous replication** to prevent data loss on master crashes, and **parallel replication** to reduce master-slave replication lag.
 
-这个所谓**半同步复制**，也叫 `semi-sync` 复制，指的就是主库写入 binlog 日志之后，就会将**强制**此时立即将数据同步到从库，从库将日志写入自己本地的 relay log 之后，接着会返回一个 ack 给主库，主库接收到**至少一个从库**的 ack 之后才会认为写操作完成了。
+-   **Semi-synchronous (`semi-sync`) replication**: After the master writes a transaction to its binlog, it immediately pushes the log to the slaves; a slave writes the event to its local relay log and sends back an ACK to the master. The master only considers the write committed and returns success to the client after receiving an ACK from **at least one slave**.
+-   **Parallel replication**: The slave spawns multiple worker threads to read and replay relay log events for different databases (schemas) in parallel—achieving database-level parallelism.
 
-所谓**并行复制**，指的是从库开启多个线程，并行读取 relay log 中不同库的日志，然后**并行重放不同库的日志**，这是库级别的并行。
+### MySQL Master-Slave Replication Lag (Key Production Insight)
 
-### MySQL 主从同步延时问题（精华）
+We actually hit a real production bug caused by master-slave replication lag—a minor production incident, in fact.
 
-以前线上确实处理过因为主从同步延时问题而导致的线上的 bug，属于小型的生产事故。
+Here's what happened. One of our engineers wrote code like this: insert a record, immediately query that record back, and then update it. During peak production hours, write concurrency hit around 2,000/s, and master-slave replication lag climbed to a few dozen milliseconds. Every day in production, a handful of records that were supposed to have an important status updated simply never got updated during peak traffic. Users complained to customer support, and customer support escalated it to us.
 
-是这个么场景。有个同学是这样写代码逻辑的。先插入一条数据，再把它查出来，然后更新这条数据。在生产环境高峰期，写并发达到了 2000/s，这个时候，主从复制延时大概是在小几十毫秒。线上会发现，每天总有那么一些数据，我们期望更新一些重要的数据状态，但在高峰期时候却没更新。用户跟客服反馈，而客服就会反馈给我们。
-
-我们通过 MySQL 命令：
+We ran the MySQL command:
 
 ```sql
 show slave status
 ```
 
-查看 `Seconds_Behind_Master` ，可以看到从库复制主库的数据落后了几 ms。
+and checked `Seconds_Behind_Master` to see how far behind the master the slave was lagging.
 
-一般来说，如果主从延迟较为严重，有以下解决方案：
+Generally, if master-slave replication lag becomes severe, here are the standard ways to deal with it:
 
--   分库，将一个主库拆分为多个主库，每个主库的写并发就减少了几倍，此时主从延迟可以忽略不计。
--   打开 MySQL 支持的并行复制，多个库并行复制。如果说某个库的写入并发就是特别高，单库写并发达到了 2000/s，并行复制还是没意义。
--   重写代码，写代码的同学，要慎重，插入数据时立马查询可能查不到。
--   如果确实是存在必须先插入，立马要求就查询到，然后立马就要反过来执行一些操作，对这个查询**设置直连主库**。**不推荐**这种方法，你要是这么搞，读写分离的意义就丧失了。
+-   **Shard the database**: Split one master into multiple masters so write concurrency per master drops several-fold—at that point replication lag becomes negligible.
+-   **Enable MySQL parallel replication**: Replicate multiple databases in parallel on the slave. (Note: if write concurrency to a *single* database is extremely high—say 2,000 writes/s on one DB—database-level parallel replication won't help much.)
+-   **Rewrite the application logic**: Developers need to be careful—don't insert a row and expect to immediately read it back from a read replica.
+-   **Force critical reads to the master**: If a flow genuinely *must* insert a row, read it right away, and act on it immediately, **route that specific read directly to the master**. (**Not recommended** as a general habit—if you do this everywhere, you defeat the entire purpose of read-write separation!)

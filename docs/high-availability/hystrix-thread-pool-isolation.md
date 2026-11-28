@@ -1,14 +1,14 @@
-# 基于 Hystrix 线程池技术实现资源隔离
+# Resource Isolation Based on Hystrix Thread Pool Technology
 
-[上一讲](./e-commerce-website-detail-page-architecture.md)提到，如果从 Nginx 开始，缓存都失效了，Nginx 会直接通过缓存服务调用商品服务获取最新商品数据（我们基于电商项目做个讨论），有可能出现调用延时而把缓存服务资源耗尽的情况。这里，我们就来说说，怎么通过 Hystrix 线程池技术实现资源隔离。
+As mentioned in the [previous section](./e-commerce-website-detail-page-architecture.md), if caches starting from Nginx onward all expire or miss, Nginx will go through the Cache Service to call the Product Service to fetch the latest product data (we'll use this e-commerce scenario for our discussion). If that call suffers from high latency, it can exhaust all thread resources of the Cache Service. Here, let's talk about how to implement resource isolation using Hystrix thread pools.
 
-资源隔离，就是说，你如果要把对某一个依赖服务的所有调用请求，全部隔离在同一份资源池内，不会去用其它资源了，这就叫资源隔离。哪怕对这个依赖服务，比如说商品服务，现在同时发起的调用量已经到了 1000，但是分配给商品服务线程池内就 10 个线程，最多就只会用这 10 个线程去执行。不会因为对商品服务调用的延迟，将 Tomcat 内部所有的线程资源全部耗尽。
+Resource isolation means isolating all requests to a given dependent service into its own dedicated resource pool so they won't touch other resources. Even if 1,000 concurrent calls suddenly hit that dependent service—say, the Product Service—if the thread pool allocated to the Product Service only has 10 threads, at most those 10 threads will be used to execute them. Latency in calling the Product Service will never exhaust all the threads inside Tomcat.
 
-Hystrix 进行资源隔离，其实是提供了一个抽象，叫做 Command。这也是 Hystrix 最最基本的资源隔离技术。
+To implement resource isolation, Hystrix provides a core abstraction called `Command`. This is the most fundamental resource isolation mechanism in Hystrix.
 
-## 利用 HystrixCommand 获取单条数据
+## Fetching a Single Record with HystrixCommand
 
-我们通过将调用商品服务的操作封装在 HystrixCommand 中，限定一个 key，比如下面的 `GetProductInfoCommandGroup`，在这里我们可以简单认为这是一个线程池，每次调用商品服务，就只会用该线程池中的资源，不会再去用其它线程资源了。
+We wrap the call to the Product Service inside a `HystrixCommand` and bind it to a key—for example, `GetProductInfoCommandGroup` below. You can simply think of this as a thread pool: every call to the Product Service will only use threads from this pool and will never consume other thread resources.
 
 ```java
 public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
@@ -23,14 +23,14 @@ public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
     @Override
     protected ProductInfo run() {
         String url = "http://localhost:8081/getProductInfo?productId=" + productId;
-        // 调用商品服务接口
+        // Call the Product Service API
         String response = HttpClientUtils.sendGetRequest(url);
         return JSONObject.parseObject(response, ProductInfo.class);
     }
 }
 ```
 
-我们在缓存服务接口中，根据 productId 创建 Command 并执行，获取到商品数据。
+In the Cache Service API, we instantiate the Command with `productId` and execute it to retrieve the product data.
 
 ```java
 @RequestMapping("/getProductInfo")
@@ -38,18 +38,18 @@ public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
 public String getProductInfo(Long productId) {
     HystrixCommand<ProductInfo> getProductInfoCommand = new GetProductInfoCommand(productId);
 
-    // 通过command执行，获取最新商品数据
+    // Execute the command to fetch the latest product data
     ProductInfo productInfo = getProductInfoCommand.execute();
     System.out.println(productInfo);
     return "success";
 }
 ```
 
-上面执行的是 execute() 方法，其实是同步的。也可以对 command 调用 queue() 方法，它仅仅是将 command 放入线程池的一个等待队列，就立即返回，拿到一个 Future 对象，后面可以继续做其它一些事情，然后过一段时间对 Future 调用 get() 方法获取数据。这是异步的。
+Calling `execute()` above is synchronous. You can also call `queue()` on the command, which simply places the command into the thread pool's wait queue and returns immediately with a `Future` object. You can then go do other work and later call `get()` on the `Future` to obtain the result—that's asynchronous execution.
 
-## 利用 HystrixObservableCommand 批量获取数据
+## Batch-Fetching Records with HystrixObservableCommand
 
-只要是获取商品数据，全部都绑定到同一个线程池里面去，我们通过 HystrixObservableCommand 的一个线程去执行，而在这个线程里面，批量把多个 productId 的 productInfo 拉回来。
+As long as we're fetching product data, everything is bound to the same thread pool. Using `HystrixObservableCommand`, a single thread executes the command and fetches `ProductInfo` for multiple `productId`s in a batch.
 
 ```java
 public class GetProductInfosCommand extends HystrixObservableCommand<ProductInfo> {
@@ -57,7 +57,7 @@ public class GetProductInfosCommand extends HystrixObservableCommand<ProductInfo
     private String[] productIds;
 
     public GetProductInfosCommand(String[] productIds) {
-        // 还是绑定在同一个线程池
+        // Still bound to the same thread pool
         super(HystrixCommandGroupKey.Factory.asKey("GetProductInfoGroup"));
         this.productIds = productIds;
     }
@@ -67,7 +67,7 @@ public class GetProductInfosCommand extends HystrixObservableCommand<ProductInfo
         return Observable.unsafeCreate((Observable.OnSubscribe<ProductInfo>) subscriber -> {
 
             for (String productId : productIds) {
-                // 批量获取商品数据
+                // Batch-fetch product data
                 String url = "http://localhost:8081/getProductInfo?productId=" + productId;
                 String response = HttpClientUtils.sendGetRequest(url);
                 ProductInfo productInfo = JSONObject.parseObject(response, ProductInfo.class);
@@ -80,7 +80,7 @@ public class GetProductInfosCommand extends HystrixObservableCommand<ProductInfo
 }
 ```
 
-在缓存服务接口中，根据传来的 id 列表，比如是以 `,` 分隔的 id 串，通过上面的 HystrixObservableCommand，执行 Hystrix 的一些 API 方法，获取到所有商品数据。
+In the Cache Service API, given a comma-separated string of IDs (e.g., `,`-delimited), we use `HystrixObservableCommand` and invoke Hystrix's reactive API methods to obtain all the product data.
 
 ```java
 public String getProductInfos(String productIds) {
@@ -91,7 +91,7 @@ public String getProductInfos(String productIds) {
     observable.subscribe(new Observer<ProductInfo>() {
         @Override
         public void onCompleted() {
-            System.out.println("获取完了所有的商品数据");
+            System.out.println("Finished fetching all product data");
         }
 
         @Override
@@ -100,7 +100,7 @@ public String getProductInfos(String productIds) {
         }
 
         /**
-         * 获取完一条数据，就回调一次这个方法
+         * Invoked as a callback whenever a single record is fetched
          * @param productInfo
          */
         @Override
@@ -112,8 +112,8 @@ public String getProductInfos(String productIds) {
 }
 ```
 
-我们回过头来，看看 Hystrix 线程池技术是如何实现资源隔离的。
+Now let's step back and look at how Hystrix's thread pool technology achieves resource isolation.
 
 ![hystrix-thread-pool-isolation](./images/hystrix-thread-pool-isolation.png)
 
-从 Nginx 开始，缓存都失效了，那么 Nginx 通过缓存服务去调用商品服务。缓存服务默认的线程大小是 10 个，最多就只有 10 个线程去调用商品服务的接口。即使商品服务接口故障了，最多就只有 10 个线程会 hang 死在调用商品服务接口的路上，缓存服务的 Tomcat 内其它的线程还是可以用来调用其它的服务，干其它的事情。
+When caches starting from Nginx are all invalidated, Nginx goes through the Cache Service to call the Product Service. By default, the thread pool size in the Cache Service is 10, so at most 10 threads will ever call the Product Service API. Even if the Product Service API goes down or hangs, at most those 10 threads get stuck waiting on the Product Service—all the other Tomcat threads in the Cache Service remain free to call other services and handle other requests.

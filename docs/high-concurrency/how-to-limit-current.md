@@ -1,67 +1,65 @@
-# 如何限流？在工作中是怎么做的？说一下具体的实现？
+# How Do You Implement Rate Limiting? How Do You Do It at Work? Walk Through Concrete Implementations.
 
-## 什么是限流
+## What Is Rate Limiting?
 
-> 限流可以认为服务降级的一种，限流就是限制系统的输入和输出流量已达到保护系统的目的。一般来说系统的吞吐量是可以被测算的，为了保证系统的稳定运行，一旦达到的需要限制的阈值，就需要限制流量并采取一些措施以完成限制流量的目的。比如：延迟处理，拒绝处理，或者部分拒绝处理等等。
+> Rate limiting can be considered a form of service degradation—it restricts the inbound and outbound traffic of a system to protect it from overload. Normally, a system's maximum throughput can be benchmarked ahead of time. To keep the system running stably, once traffic hits the configured threshold, we must throttle incoming traffic and apply measures such as delaying requests, rejecting requests outright, or shedding a portion of traffic.
 
-## 限流方法
+## Rate-Limiting Algorithms
 
-### 计数器
+### Fixed-Window Counter
 
-#### 实现方式
+#### Implementation
 
-控制单位时间内的请求数量。
+Restricts the number of requests allowed within a fixed time window.
 
 ```java
-
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class Counter {
     /**
-     * 最大访问数量
+     * Maximum number of allowed requests
      */
     private final int limit = 10;
     /**
-     * 访问时间差
+     * Time window duration in milliseconds
      */
     private final long timeout = 1000;
     /**
-     * 请求时间
+     * Window start timestamp
      */
     private long time;
     /**
-     * 当前计数器
+     * Current request counter
      */
     private AtomicInteger reqCount = new AtomicInteger(0);
 
     public boolean limit() {
         long now = System.currentTimeMillis();
         if (now < time + timeout) {
-            // 单位时间内
+            // Within the current time window
             reqCount.addAndGet(1);
             return reqCount.get() <= limit;
         } else {
-            // 超出单位时间
+            // Exceeded the time window; reset
             time = now;
             reqCount = new AtomicInteger(0);
             return true;
         }
     }
 }
-
 ```
 
-劣势：
+**Drawback (boundary spike problem):**
 
-假设在 00:01 时发生一个请求，在 00:01-00:58 之间不在发送请求，在 00:59 时发送剩下的所有请求 `n-1` (n 为限流请求数量)，在下一分钟的 00:01 发送 n 个请求，这样在 2 秒钟内请求到达了 `2n - 1` 个。
+Suppose one request arrives at `00:01`, no requests arrive between `00:01` and `00:58`, and then the remaining `n - 1` requests (where `n` is the rate limit) arrive at `00:59`, followed immediately by `n` requests at `01:00` (or `01:01`) in the next minute. Within a 2-second span across the window boundary, `2n - 1` requests hit the system!
 
-设每分钟请求数量为 60 个，每秒可以处理 1 个请求，用户在 00:59 发送 60 个请求，在 01:00 发送 60 个请求 此时 2 秒钟有 120 个请求(每秒 60 个请求)，远远大于了每秒钟处理数量的阈值。
+For example, if the limit is 60 requests per minute (i.e., 1 request per second capacity) and a user sends 60 requests at `00:59` and another 60 requests at `01:00`, the system gets slammed with 120 requests in 2 seconds (60 requests/sec)—way beyond what it can handle per second.
 
-### 滑动窗口
+### Sliding Window
 
-#### 实现方式
+#### Implementation
 
-滑动窗口是对计数器方式的改进，增加一个时间粒度的度量单位，把一分钟分成若干等分(6 份，每份 10 秒)，在每一份上设置独立计数器，在 00:00-00:09 之间发生请求计数器累加 1。当等分数量越大限流统计就越详细。
+The sliding window improves on the fixed-window counter by adding finer-grained time buckets—for example, splitting 1 minute into 6 equal buckets of 10 seconds each, with an independent counter per bucket. A request arriving between `00:00` and `00:09` increments that bucket's counter by 1. The finer the sub-windows, the smoother and more accurate the rate-limiting stats become.
 
 ```java
 package com.example.demo1.service;
@@ -75,26 +73,26 @@ public class TimeWindow {
     private ConcurrentLinkedQueue<Long> queue = new ConcurrentLinkedQueue<Long>();
 
     /**
-     * 间隔秒数
+     * Window interval in seconds
      */
     private int seconds;
 
     /**
-     * 最大限流
+     * Maximum allowed requests in the window
      */
     private int max;
 
-    public TimeWindow(int max， int seconds) {
+    public TimeWindow(int max, int seconds) {
         this.seconds = seconds;
         this.max = max;
 
         /**
-         * 永续线程执行清理queue 任务
+         * Background thread to continuously clean expired timestamps from the queue
          */
         new Thread(() -> {
             while (true) {
                 try {
-                    // 等待 间隔秒数-1 执行清理操作
+                    // Wait (seconds - 1) before running cleanup
                     Thread.sleep((seconds - 1) * 1000L);
                 } catch (InterruptedException e) {
                     e.printStackTrace();
@@ -107,10 +105,10 @@ public class TimeWindow {
 
     public static void main(String[] args) throws Exception {
 
-        final TimeWindow timeWindow = new TimeWindow(10， 1);
+        final TimeWindow timeWindow = new TimeWindow(10, 1);
 
-        // 测试3个线程
-        IntStream.range(0， 3).forEach((i) -> {
+        // Test with 3 concurrent threads
+        IntStream.range(0, 3).forEach((i) -> {
             new Thread(() -> {
 
                 while (true) {
@@ -130,7 +128,7 @@ public class TimeWindow {
     }
 
     /**
-     * 获取令牌，并且添加时间
+     * Attempt to acquire a permit and record the request timestamp
      */
     public void take() {
 
@@ -139,17 +137,17 @@ public class TimeWindow {
 
             int size = sizeOfValid();
             if (size > max) {
-                System.err.println("超限");
+                System.err.println("Rate limit exceeded");
 
             }
             synchronized (queue) {
                 if (sizeOfValid() > max) {
-                    System.err.println("超限");
-                    System.err.println("queue中有 " + queue.size() + " 最大数量 " + max);
+                    System.err.println("Rate limit exceeded");
+                    System.err.println("Items in queue: " + queue.size() + ", max allowed: " + max);
                 }
                 this.queue.offer(System.currentTimeMillis());
             }
-            System.out.println("queue中有 " + queue.size() + " 最大数量 " + max);
+            System.out.println("Items in queue: " + queue.size() + ", max allowed: " + max);
 
         }
 
@@ -162,7 +160,7 @@ public class TimeWindow {
         while (it.hasNext()) {
             long t = it.next();
             if (t > ms) {
-                // 在当前的统计时间范围内
+                // Within the current sliding time window
                 count++;
             }
         }
@@ -171,50 +169,49 @@ public class TimeWindow {
     }
 
     /**
-     * 清理过期的时间
+     * Clean up expired timestamps
      */
     public void clean() {
         Long c = System.currentTimeMillis() - seconds * 1000;
 
         Long tl = null;
         while ((tl = queue.peek()) != null && tl < c) {
-            System.out.println("清理数据");
+            System.out.println("Cleaning expired data");
             queue.poll();
         }
     }
 
 }
-
 ```
 
-### Leaky Bucket 漏桶
+### Leaky Bucket
 
-#### 实现方式
+#### Implementation
 
-规定固定容量的桶，有水进入，有水流出。对于流进的水我们无法估计进来的数量、速度，对于流出的水我们可以控制速度。
+Picture a bucket with a fixed capacity: water flows in at an arbitrary, unpredictable rate, and leaks out the bottom at a constant, controlled rate. When incoming water exceeds the bucket's capacity, it overflows (requests are rejected).
 
 ```java
 public class LeakBucket {
     /**
-     * 时间
+     * Last update timestamp
      */
     private long time;
     /**
-     * 总量
+     * Bucket capacity
      */
     private Double total;
     /**
-     * 水流出去的速度
+     * Constant outflow (leak) rate
      */
     private Double rate;
     /**
-     * 当前总量
+     * Current water level in the bucket
      */
     private Double nowSize;
 
     public boolean limit() {
         long now = System.currentTimeMillis();
-        nowSize = Math.max(0， (nowSize - (now - time) * rate));
+        nowSize = Math.max(0, (nowSize - (now - time) * rate));
         time = now;
         if ((nowSize + 1) < total) {
             nowSize++;
@@ -227,40 +224,40 @@ public class LeakBucket {
 }
 ```
 
-### Token Bucket 令牌桶
+### Token Bucket
 
-#### 实现方式
+#### Implementation
 
-规定固定容量的桶， token 以固定速度往桶内填充， 当桶满时 token 不会被继续放入， 每过来一个请求把 token 从桶中移除， 如果桶中没有 token 不能请求。
+Picture a bucket with a fixed capacity where tokens are added at a constant rate. Once the bucket is full, extra tokens are discarded. Each incoming request consumes one token from the bucket; if there are no tokens left, the request is rejected. Unlike the leaky bucket, a token bucket allows controlled bursts up to the bucket capacity.
 
 ```java
 public class TokenBucket {
     /**
-     * 时间
+     * Last update timestamp
      */
     private long time;
     /**
-     * 总量
+     * Bucket capacity
      */
     private Double total;
     /**
-     * token 放入速度
+     * Token refill rate
      */
     private Double rate;
     /**
-     * 当前总量
+     * Current number of tokens in the bucket
      */
     private Double nowSize;
 
     public boolean limit() {
         long now = System.currentTimeMillis();
-        nowSize = Math.min(total， nowSize + (now - time) * rate);
+        nowSize = Math.min(total, nowSize + (now - time) * rate);
         time = now;
         if (nowSize < 1) {
-            // 桶里没有token
+            // No tokens left in the bucket
             return false;
         } else {
-            // 存在token
+            // Token available
             nowSize -= 1;
             return true;
         }
@@ -269,11 +266,11 @@ public class TokenBucket {
 }
 ```
 
-## 工作中的使用
+## How Rate Limiting Is Used in Production
 
-### spring cloud gateway
+### Spring Cloud Gateway
 
--   spring cloud gateway 默认使用 redis 进行限流，笔者一般只是修改修改参数属于拿来即用，并没有去从头实现上述那些算法。
+-   Spring Cloud Gateway uses Redis for distributed rate limiting out of the box. In real projects, you usually just tune the configuration parameters rather than implementing the algorithms above from scratch.
 
 ```xml
 <dependency>
@@ -302,9 +299,9 @@ spring:
                       - name: RequestRateLimiter
 
                         args:
-                            redis-rate-limiter.replenishRate: 1 # 令牌桶的容积
-                            redis-rate-limiter.burstCapacity: 3 # 流速 每秒
-                            key-resolver: '#{@remoteAddrKeyResolver}' #SPEL表达式去的对应的bean
+                            redis-rate-limiter.replenishRate: 1 # Tokens added per second
+                            redis-rate-limiter.burstCapacity: 3 # Token bucket capacity
+                            key-resolver: '#{@remoteAddrKeyResolver}' # SpEL expression resolving the KeyResolver bean
 
                       - StripPrefix=1
 ```
@@ -316,9 +313,9 @@ KeyResolver remoteAddrKeyResolver() {
 }
 ```
 
-### sentinel
+### Sentinel
 
--   通过配置来控制每个 url 的流量
+-   Controls traffic per URL/resource via dynamic rules.
 
 ```xml
 <dependency>
@@ -347,7 +344,7 @@ spring:
                         namespace: xxxxxxxx
 ```
 
--   配置内容在 nacos 上进行编辑
+-   Rule configuration edited in Nacos:
 
 ```json
 [
@@ -363,14 +360,14 @@ spring:
 ]
 ```
 
--   resource：资源名，即限流规则的作用对象。
--   limitApp：流控针对的调用来源，若为 default 则不区分调用来源。
--   grade：限流阈值类型，QPS 或线程数模式，0 代表根据并发数量来限流，1 代表根据 QPS 来进行流量控制。
--   count：限流阈值
--   strategy：判断的根据是资源自身，还是根据其它关联资源 (refResource)，还是根据链路入口
--   controlBehavior：流控效果（直接拒绝 / 排队等待 / 慢启动模式）
--   clusterMode：是否为集群模式
+-   `resource`: Target resource name to which the flow control rule applies.
+-   `limitApp`: Caller application to limit; `default` means no distinction between callers.
+-   `grade`: Threshold type—`0` for thread count (concurrency), `1` for QPS.
+-   `count`: Rate-limiting threshold.
+-   `strategy`: Rule evaluation mode—direct (the resource itself), associated resource (`refResource`), or entry chain.
+-   `controlBehavior`: Throttling action when exceeded (reject directly / warm up / rate-limiting queue).
+-   `clusterMode`: Whether cluster-wide rate limiting is enabled.
 
-### 总结
+### Summary
 
-> sentinel 和 spring cloud gateway 两个框架都是很好的限流框架， 但是在我使用中还没有将[spring-cloud-alibaba](https://github.com/alibaba/spring-cloud-alibaba)接入到项目中进行使用， 所以我会选择**spring cloud gateway**， 当接入完整的或者接入 Nacos 项目使用 setinel 会有更加好的体验.
+> Both Sentinel and Spring Cloud Gateway are great rate-limiting frameworks. In projects where I haven't integrated [spring-cloud-alibaba](https://github.com/alibaba/spring-cloud-alibaba), I go with **Spring Cloud Gateway**; when using the full Spring Cloud Alibaba stack or Nacos, **Sentinel** gives you a much smoother experience.

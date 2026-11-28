@@ -1,25 +1,25 @@
-# Redis 生产部署方案
+# Redis Production Deployment Architecture
 
-## 面试题
+## Interview Questions
 
-生产环境中的 Redis 是怎么部署的？
+How is Redis deployed in your production environment?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-看看你了解不了解你们公司的 Redis 生产集群的部署架构，如果你不了解，那么确实你就很失职了，你的 Redis 是主从架构？集群架构？用了哪种集群方案？有没有做高可用保证？有没有开启持久化机制确保可以进行数据恢复？线上 Redis 给几个 G 的内存？设置了哪些参数？压测后你们 Redis 集群承载多少 QPS？
+The interviewer wants to see whether you actually understand your company's production Redis cluster deployment architecture. If you have no clue, that looks pretty negligent: Is your Redis running a master-slave setup? A cluster setup? Which clustering solution did you use? Did you build in high availability? Did you enable persistence for data recovery? How many GB of memory is allocated to Redis in production? What configuration parameters are tuned? After load testing, how many QPS can your Redis cluster sustain?
 
-兄弟，这些你必须是门儿清的，否则你确实是没好好思考过。
+Seriously, you need to know all of this inside and out—otherwise it really looks like you haven't thought things through.
 
-## 面试题剖析
+## Deep Dive
 
-Redis cluster，10 台机器，5 台机器部署了 Redis 主实例，另外 5 台机器部署了 Redis 的从实例，每个主实例挂了一个从实例，5 个节点对外提供读写服务，每个节点的读写高峰 QPS 可能可以达到每秒 5 万，5 台机器最多是 25 万读写请求每秒。
+Say we run Redis Cluster across 10 machines: 5 machines host Redis master instances, and the other 5 machines host Redis slave instances, with one slave attached to each master. The 5 master nodes serve external reads and writes; each node can hit a peak read/write QPS of around 50,000, so the 5 machines together handle up to 250,000 read/write requests per second.
 
-机器是什么配置？32G 内存+ 8 核 CPU + 1T 磁盘，但是分配给 Redis 进程的是 10g 内存，一般线上生产环境，Redis 的内存尽量不要超过 10g，超过 10g 可能会有问题。
+What are the machine specs? 32 GB RAM + 8 CPU cores + 1 TB disk, with 10 GB of memory allocated to each Redis process. Generally in production, you try to keep a single Redis instance's memory under 10 GB—going over 10 GB can start causing issues.
 
-5 台机器对外提供读写，一共有 50g 内存。
+With 5 master machines serving reads and writes, that gives 50 GB of total cache memory.
 
-因为每个主实例都挂了一个从实例，所以是高可用的，任何一个主实例宕机，都会自动故障迁移，Redis 从实例会自动变成主实例继续提供读写服务。
+Because every master instance has an attached slave instance, the setup is highly available: if any master goes down, automatic failover promotes its Redis slave to master and keeps serving reads and writes uninterrupted.
 
-你往内存里写的是什么数据？每条数据的大小是多少？商品数据，每条数据是 10kb。100 条数据是 1mb，10 万条数据是 1g。常驻内存的是 200 万条商品数据，占用内存是 20g，仅仅不到总内存的 50%。目前高峰期每秒就是 3500 左右的请求量。
+What data are you writing into memory, and how big is each record? Product data, around 10 KB per item. 100 items = 1 MB; 100,000 items = 1 GB. We keep 2 million product records resident in memory, using 20 GB of RAM—less than 50% of total cluster memory. Current peak traffic is around 3,500 requests per second.
 
-其实大型的公司，会有基础架构的 team 负责缓存集群的运维。
+Of course, at larger companies, there's usually a dedicated infrastructure team responsible for operating and maintaining the cache clusters.

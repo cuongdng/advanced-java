@@ -1,51 +1,51 @@
-# 用 Hystrix 构建高可用服务架构
+# Building a High-Availability Service Architecture with Hystrix
 
-参考 [Hystrix Home](https://github.com/Netflix/Hystrix/wiki#what)。
+Reference: [Hystrix Home](https://github.com/Netflix/Hystrix/wiki#what).
 
-## Hystrix 是什么？
+## What Is Hystrix?
 
-在分布式系统中，每个服务都可能会调用很多其他服务，被调用的那些服务就是**依赖服务**，有的时候某些依赖服务出现故障也是很正常的。
+In a distributed system, every service typically calls many other services. Those downstream services being called are **dependent services** (dependencies), and from time to time, it's completely normal for some of them to fail.
 
-Hystrix 可以让我们在分布式系统中对服务间的调用进行控制，加入一些**调用延迟**或者**依赖故障**的**容错机制**。
+Hystrix lets us control service-to-service calls in distributed systems by adding **fault-tolerance mechanisms** for **call latency** and **dependency failures**.
 
-Hystrix 通过将依赖服务进行**资源隔离**，进而阻止某个依赖服务出现故障时在整个系统所有的依赖服务调用中进行蔓延；同时 Hystrix 还提供故障时的 fallback 降级机制。
+Through **resource isolation** for dependent services, Hystrix prevents a failure in one dependency from cascading across all dependency calls throughout the entire system. At the same time, Hystrix also provides a fallback mechanism for graceful degradation when failures happen.
 
-**总而言之，Hystrix 通过这些方法帮助我们提升分布式系统的可用性和稳定性。**
+**In short, Hystrix helps us improve the overall availability and stability of distributed systems through these techniques.**
 
-## Hystrix 的历史
+## History of Hystrix
 
-Hystrix 是高可用性保障的一个框架。Netflix（可以认为是国外的优酷或者爱奇艺之类的视频网站）的 API 团队从 2011 年开始做一些提升系统可用性和稳定性的工作，Hystrix 就是从那时候开始发展出来的。
+Hystrix is a framework for guaranteeing high availability. Back in 2011, Netflix's API team (you can think of Netflix as an overseas video streaming giant like Youku or iQIYI) started working on improving system availability and stability, and Hystrix grew out of that effort.
 
-在 2012 年的时候，Hystrix 就变得比较成熟和稳定了，Netflix 中，除了 API 团队以外，很多其他的团队都开始使用 Hystrix。
+By 2012, Hystrix had become fairly mature and stable. Within Netflix, many teams outside the API team also began adopting Hystrix.
 
-时至今日，Netflix 中每天都有数十亿次的服务间调用，通过 Hystrix 框架在进行，而 Hystrix 也帮助 Netflix 网站提升了整体的可用性和稳定性。
+Today, billions of service-to-service calls at Netflix go through Hystrix every single day, and Hystrix has helped Netflix significantly improve the overall availability and stability of its site.
 
-[2018 年 11 月，Hystrix 在其 Github 主页宣布，不再开放新功能，推荐开发者使用其他仍然活跃的开源项目](https://github.com/Netflix/Hystrix/blob/master/README.md#hystrix-status)。维护模式的转变绝不意味着 Hystrix 不再有价值。相反，Hystrix 激发了很多伟大的想法和项目，我们高可用的这一块知识还是会针对 Hystrix 进行讲解。
+[In November 2018, Hystrix announced on its GitHub homepage that it is no longer accepting new features and recommended developers use other actively maintained open-source projects](https://github.com/Netflix/Hystrix/blob/master/README.md#hystrix-status). However, shifting to maintenance mode by no means makes Hystrix less valuable. On the contrary, Hystrix inspired a lot of great ideas and projects, so in this high-availability section, we will still walk through the concepts using Hystrix.
 
-## Hystrix 的设计原则
+## Design Principles of Hystrix
 
--   对依赖服务调用时出现的调用延迟和调用失败进行**控制和容错保护**。
--   在复杂的分布式系统中，阻止某一个依赖服务的故障在整个系统中蔓延。比如某一个服务故障了，导致其它服务也跟着故障。
--   提供 `fail-fast`（快速失败）和快速恢复的支持。
--   提供 fallback 优雅降级的支持。
--   支持近实时的监控、报警以及运维操作。
+- **Control and fault-tolerance protection** against call latency and call failures when invoking dependent services.
+- Prevent a failure in a single dependent service from cascading across a complex distributed system—for example, stopping one broken service from taking down other services with it.
+- Support `fail-fast` and rapid recovery.
+- Support graceful fallback degradation.
+- Support near-real-time monitoring, alerting, and operational controls.
 
-举个栗子。
+Let's look at an example.
 
-有这样一个分布式系统，服务 A 依赖于服务 B，服务 B 依赖于服务 C/D/E。在这样一个成熟的系统内，比如说最多可能只有 100 个线程资源。正常情况下，40 个线程并发调用服务 C，各 30 个线程并发调用 D/E。
+Suppose we have a distributed system where Service A depends on Service B, and Service B depends on Services C, D, and E. In a system like this, say Service B has at most 100 threads available. Under normal conditions, 40 threads concurrently call Service C, and 30 threads each concurrently call Services D and E.
 
-调用服务 C，只需要 20ms，现在因为服务 C 故障了，比如延迟，或者挂了，此时线程会 hang 住 2s 左右。40 个线程全部被卡住，由于请求不断涌入，其它的线程也用来调用服务 C，同样也会被卡住。这样导致服务 B 的线程资源被耗尽，无法接收新的请求，甚至可能因为大量线程不断的运转，导致自己宕机。这种影响势必会蔓延至服务 A，导致服务 A 也跟着挂掉。
+Normally, calling Service C takes only 20 ms. Now imagine Service C runs into trouble—maybe high latency, or it goes down—so each thread hangs for around 2 seconds. All 40 threads get stuck. As new requests keep pouring in, other threads also get assigned to call Service C and get stuck as well. Pretty soon, Service B's thread pool is completely exhausted; it can no longer accept new requests, and might even crash under the load of tons of blocked threads. Inevitably, that impact spreads upstream to Service A, taking Service A down too.
 
 ![service-invoke-road](./images/service-invoke-road.png)
 
-Hystrix 可以对其进行资源隔离，比如限制服务 B 只有 40 个线程调用服务 C。当此 40 个线程被 hang 住时，其它 60 个线程依然能正常调用工作。从而确保整个系统不会被拖垮。
+Hystrix can enforce resource isolation here—for instance, restricting Service B to at most 40 threads for calling Service C. Even when all 40 of those threads are hung, the remaining 60 threads can still work normally, ensuring the entire system doesn't get dragged down.
 
-## Hystrix 更加细节的设计原则
+## More Detailed Design Principles of Hystrix
 
--   阻止任何一个依赖服务耗尽所有的资源，比如 tomcat 中的所有线程资源。
--   避免请求排队和积压，采用限流和 `fail fast` 来控制故障。
--   提供 fallback 降级机制来应对故障。
--   使用资源隔离技术，比如 `bulkhead`（舱壁隔离技术）、`swimlane`（泳道技术）、`circuit breaker`（断路技术）来限制任何一个依赖服务的故障的影响。
--   通过近实时的统计、监控、报警功能，来提高故障发现的速度。
--   通过近实时的属性和配置**热修改**功能，来提高故障处理和恢复的速度。
--   保护依赖服务调用的所有故障情况，而不仅仅只是网络故障情况。
+- Prevent any single dependent service from exhausting all resources, such as all the threads in Tomcat.
+- Avoid request queuing and backlog buildup by using rate limiting and `fail-fast` to contain failures.
+- Provide a fallback degradation mechanism to handle failures.
+- Use resource isolation techniques such as `bulkhead` isolation, `swimlane`, and `circuit breaker` to limit the blast radius of any single dependent service failure.
+- Speed up failure detection via near-real-time metrics, monitoring, and alerting.
+- Speed up failure handling and recovery via near-real-time **hot-reloading** of properties and configurations.
+- Protect against all failure scenarios in dependent service calls, not just network failures.

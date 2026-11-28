@@ -4,32 +4,34 @@ layout: home
 
 hero:
   name: "advanced-java"
-  text: "互联网 Java 工程师进阶知识完全扫盲"
-  tagline: Doocs 技术社区出品
+  text: "Complete Guide to Advanced Knowledge for Java Engineers"
+  tagline: "English edition of doocs/advanced-java — Original content by Zhonghua Shishan & Doocs Community"
   actions:
-    - theme: alt
-      text: 原作者仓库 (doocs/advanced-java)
-      link: https://github.com/doocs/advanced-java
     - theme: brand
-      text: 开始学习
+      text: Start Learning
       link: /high-concurrency/mq-interview
+    - theme: alt
+      text: Original Author Repo
+      link: https://github.com/doocs/advanced-java
+    - theme: alt
+      text: English Fork Repo
+      link: https://github.com/cuongdng/advanced-java
 
 
 features:
-  - title: "⚡ 高并发架构"
-    details: 包含消息队列、搜索引擎、缓存、分库分表、读写分离等核心知识点
+  - title: "⚡ High-Concurrency Architecture"
+    details: Covers core topics including message queues, search engines, caching, database/table sharding, and read-write separation
     link: /high-concurrency/mq-interview
-  - title: "🌐 分布式系统"
-    details: 涉及 Dubbo、分布式锁、事务、会话等设计与实现原理
+  - title: "🌐 Distributed Systems"
+    details: Explores Dubbo, distributed locks, distributed transactions, distributed sessions, and their design and implementation principles
     link: /distributed-system/distributed-system-interview
-  - title: "🛡️ 高可用架构"
-    details: 涵盖限流、熔断、降级、Hystrix 实现等高可用保障手段
+  - title: "🛡️ High-Availability Architecture"
+    details: Covers rate limiting, circuit breaking, service degradation, Hystrix internals, and other high-availability practices
     link: /high-availability/hystrix-introduction
-  - title: "🧩 微服务架构"
-    details: 深入了解微服务基础、Spring Cloud、服务治理与通信机制
+  - title: "🧩 Microservices Architecture"
+    details: Deep dive into microservices fundamentals, Spring Cloud, service governance, and inter-service communication
     link: /micro-services/microservices-introduction
-  - title: "📊 海量数据处理"
-    details: 探索应对大数据场景下的经典算法与设计题
+  - title: "📊 Massive Data Processing"
+    details: Tackles classic algorithms and system design problems for large-scale data scenarios
     link: /big-data/find-common-urls
 ---
-

@@ -1,14 +1,14 @@
-# 深入 Hystrix 断路器执行原理
+# Deep Dive into Hystrix Circuit Breaker Execution Principles
 
-### 状态机
+### State Machine
 
-Hystrix 断路器有三种状态，分别是关闭（Closed）、打开（Open）与半开（Half-Open），三种状态转化关系如下：
+The Hystrix circuit breaker has three states: `Closed`, `Open`, and `Half-Open`. The transitions between these three states work as follows:
 
 ![image-20191104211642271](./images/hystrix-circuit-breaker-state-machine.png)
 
-1. `Closed` 断路器关闭：调用下游的请求正常通过
-1. `Open` 断路器打开：阻断对下游服务的调用，直接走 Fallback 逻辑
-1. `Half-Open` 断路器处于半开状态：[SleepWindowInMilliseconds](#circuitBreaker.sleepWindowInMilliseconds)
+1. `Closed` (circuit breaker closed): Downstream requests pass through normally.
+1. `Open` (circuit breaker open): Blocks calls to the downstream service and routes directly to fallback logic.
+1. `Half-Open` (circuit breaker half-open): [SleepWindowInMilliseconds](#circuitbreakersleepwindowinmilliseconds)
 
 ### [Enabled](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitbreakerenabled)
 
@@ -17,7 +17,7 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerEnabled(boolean)
 ```
 
-控制断路器是否工作，包括跟踪依赖服务调用的健康状况，以及对异常情况过多时是否允许触发断路。默认值 `true`。
+Controls whether the circuit breaker is active, including tracking the health of dependency calls and allowing the circuit to trip when error counts grow too high. Default value: `true`.
 
 ### [circuitBreaker.requestVolumeThreshold](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitbreakerrequestvolumethreshold)
 
@@ -26,7 +26,7 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerRequestVolumeThreshold(int)
 ```
 
-表示在一次统计的**时间滑动窗口中（这个参数也很重要，下面有说到）**，至少经过多少个请求，才可能触发断路，默认值 20。**经过 Hystrix 断路器的流量只有在超过了一定阈值后，才有可能触发断路。**比如说，要求在 10s 内经过断路器的流量必须达到 20 个，而实际经过断路器的请求有 19 个，即使这 19 个请求全都失败，也不会去判断要不要断路。
+Specifies the minimum number of requests that must pass through within a **rolling time window (another crucial parameter, explained below)** before the circuit breaker can possibly trip. Default value: `20`. **Traffic passing through a Hystrix circuit breaker must exceed this threshold before circuit breaking is even considered.** For instance, if the threshold requires at least 20 requests within 10 seconds, and only 19 requests arrive—even if all 19 fail—the circuit breaker will not evaluate tripping the circuit.
 
 ### [circuitBreaker.errorThresholdPercentage](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitBreaker.errorThresholdPercentage)
 
@@ -35,7 +35,7 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerErrorThresholdPercentage(int)
 ```
 
-表示异常比例达到多少，才会触发断路，默认值是 50(%)。
+Specifies the error percentage at or above which the circuit breaker will trip. Default value: `50` (%).
 
 #### [circuitBreaker.sleepWindowInMilliseconds](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitbreakersleepwindowinmilliseconds)
 
@@ -44,9 +44,9 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerSleepWindowInMilliseconds(int)
 ```
 
-断路器状态由 Close 转换到 Open，在之后 `SleepWindowInMilliseconds` 时间内，所有经过该断路器的请求会被断路，不调用后端服务，直接走 Fallback 降级机制，默认值 5000(ms)。
+After the circuit breaker transitions from `Closed` to `Open`, all requests hitting the circuit breaker during the `SleepWindowInMilliseconds` period are short-circuited—skipping the backend service and going straight to fallback degradation. Default value: `5000` (ms).
 
-而在该参数时间过后，断路器会变为 `Half-Open` 半开闭状态，尝试让一条请求经过断路器，看能不能正常调用。如果调用成功了，那么就自动恢复，断路器转为 Close 状态。
+Once this sleep window elapses, the circuit breaker transitions to `Half-Open` and allows a single probe request through to see if the downstream call succeeds. If it succeeds, the circuit automatically recovers and transitions back to `Closed`.
 
 ### [ForceOpen](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitbreakerforceopen)
 
@@ -55,7 +55,7 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerForceOpen(boolean)
 ```
 
-如果设置为 true 的话，直接强迫打开断路器，相当于是手动断路了，手动降级，默认值是 `false`。
+If set to `true`, forces the circuit breaker to stay open—essentially manual circuit breaking / manual degradation. Default value: `false`.
 
 ### [ForceClosed](https://github.com/Netflix/Hystrix/wiki/Configuration#circuitbreakerforceclosed)
 
@@ -64,29 +64,29 @@ HystrixCommandProperties.Setter()
     .withCircuitBreakerForceClosed(boolean)
 ```
 
-如果设置为 true，直接强迫关闭断路器，相当于手动停止断路了，手动升级，默认值是 `false`。
+If set to `true`, forces the circuit breaker to stay closed—essentially manually disabling circuit breaking / manual recovery. Default value: `false`.
 
-### Metrics 统计器
+### Metrics Collector
 
-与 Hystrix 断路器紧密协作的，还有另一个重要组件 —— **统计器（Metrics）**。统计器中最重要的参数要数滑动窗口（[metrics.rollingStats.timeInMilliseconds](https://github.com/Netflix/Hystrix/wiki/Configuration#metricsrollingstatstimeinmilliseconds)）以及桶（[metrics.rollingStats.numBuckets](https://github.com/Netflix/Hystrix/wiki/Configuration#metricsrollingstatsnumbuckets)）了，这里引用[一段博文](https://zhenbianshu.github.io/2018/09/hystrix_configuration_analysis.html)来解释滑动窗口（默认值是 10000 ms）：
+Working hand-in-hand with the Hystrix circuit breaker is another vital component: the **Metrics** collector. Its most important parameters are the rolling window ([metrics.rollingStats.timeInMilliseconds](https://github.com/Netflix/Hystrix/wiki/Configuration#metricsrollingstatstimeinmilliseconds)) and the number of buckets ([metrics.rollingStats.numBuckets](https://github.com/Netflix/Hystrix/wiki/Configuration#metricsrollingstatsnumbuckets)). Let's borrow an analogy from [a blog post](https://zhenbianshu.github.io/2018/09/hystrix_configuration_analysis.html) to explain how the rolling window (default: 10000 ms) works:
 
-> 一位乘客坐在正在行驶的列车的靠窗座位上，列车行驶的公路两侧种着一排挺拔的白杨树，随着列车的前进，路边的白杨树迅速从窗口滑过。我们用每棵树来代表一个请求，用列车的行驶代表时间的流逝，那么，列车上的这个窗口就是一个典型的滑动窗口，这个乘客能通过窗口看到的白杨树就是 Hystrix 要统计的数据。
+> Picture a passenger sitting by the window of a moving train. Along both sides of the track stands a row of tall poplar trees. As the train moves forward, the trees outside flash past the window. If each tree represents a request and the train's motion represents the passage of time, then the train's window is a classic rolling window, and the poplar trees visible through that window at any moment are the metrics data Hystrix is tracking.
 
-Hystrix 并不是只要有一条请求经过就去统计，而是将整个滑动窗口均分为 numBuckets 份，时间每经过一份就去统计一次。**在经过一个时间窗口后，才会判断断路器状态要不要开启，请看下面的例子。**
+Hystrix doesn't recalculate statistics on every single request; instead, it divides the rolling window evenly into `numBuckets` buckets and updates the stats once per bucket interval. **Only after a full time window has elapsed does it evaluate whether the circuit breaker should open—let's see this in the example below.**
 
-## 实例 Demo
+## Hands-On Demo
 
-### HystrixCommand 配置参数
+### HystrixCommand Configuration
 
-在 GetProductInfoCommand 中配置 Setter 断路器相关参数。
+In `GetProductInfoCommand`, we configure the circuit breaker parameters via `Setter`:
 
--   滑动窗口中，最少 20 个请求，才可能触发断路。
--   异常比例达到 40% 时，才触发断路。
--   断路后 3000ms 内，所有请求都被 reject，直接走 fallback 降级，不会调用 run() 方法。3000ms 过后，变为 half-open 状态。
+- At least 20 requests in the rolling window before circuit breaking can trigger.
+- Trip the circuit when the error percentage reaches 40%.
+- Once tripped, reject all requests directly to fallback for 3000 ms without calling `run()`. After 3000 ms, transition to `Half-Open`.
 
-run() 方法中，我们判断一下 productId 是否为 -1，是的话，直接抛出异常。这么写，我们之后测试的时候就可以传入 productId=-1，**模拟服务执行异常**了。
+Inside `run()`, we check if `productId == -1`; if so, we throw an exception directly. That way, during testing we can pass `productId=-1` to **simulate a service execution error**.
 
-在降级逻辑中，我们直接给它返回降级商品就好了。
+In the fallback logic, we simply return a degraded dummy product.
 
 ```java
 public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
@@ -99,20 +99,20 @@ public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
         super(Setter.withGroupKey(HystrixCommandGroupKey.Factory.asKey("ProductInfoService"))
                 .andCommandKey(KEY)
                 .andCommandPropertiesDefaults(HystrixCommandProperties.Setter()
-                        // 是否允许断路器工作
+                        // Enable the circuit breaker
                         .withCircuitBreakerEnabled(true)
-                        // 滑动窗口中，最少有多少个请求，才可能触发断路
+                        // Minimum requests in the rolling window to consider tripping
                         .withCircuitBreakerRequestVolumeThreshold(20)
-                        // 异常比例达到多少，才触发断路，默认50%
+                        // Error percentage threshold to trip the circuit, default 50%
                         .withCircuitBreakerErrorThresholdPercentage(40)
-                        // 断路后多少时间内直接reject请求，之后进入half-open状态，默认5000ms
+                        // Time window to short-circuit requests directly before entering half-open, default 5000ms
                         .withCircuitBreakerSleepWindowInMilliseconds(3000)));
         this.productId = productId;
     }
 
     @Override
     protected ProductInfo run() throws Exception {
-        System.out.println("调用接口查询商品数据，productId=" + productId);
+        System.out.println("Calling API to query product data, productId=" + productId);
 
         if (productId == -1L) {
             throw new Exception();
@@ -126,15 +126,15 @@ public class GetProductInfoCommand extends HystrixCommand<ProductInfo> {
     @Override
     protected ProductInfo getFallback() {
         ProductInfo productInfo = new ProductInfo();
-        productInfo.setName("降级商品");
+        productInfo.setName("Degraded Product");
         return productInfo;
     }
 }
 ```
 
-### 断路测试类
+### Circuit Breaker Test Class
 
-我们在测试类中，前 30 次请求，传入 productId=-1，然后休眠 3s，之后 70 次请求，传入 productId=1。
+In our test class, we send 30 requests with `productId=-1`, sleep for 3 seconds, and then send 70 requests with `productId=1`.
 
 ```java
 @SpringBootTest
@@ -146,7 +146,7 @@ public class CircuitBreakerTest {
         String baseURL = "http://localhost:8080/getProductInfo?productId=";
 
         for (int i = 0; i < 30; ++i) {
-            // 传入-1，会抛出异常，然后走降级逻辑
+            // Passing -1 throws an exception and triggers fallback logic
             HttpClientUtils.sendGetRequest(baseURL + "-1");
         }
 
@@ -154,49 +154,49 @@ public class CircuitBreakerTest {
         System.out.println("After sleeping...");
 
         for (int i = 31; i < 100; ++i) {
-            // 传入1，走服务正常调用
+            // Passing 1 triggers normal service invocation
             HttpClientUtils.sendGetRequest(baseURL + "1");
         }
     }
 }
 ```
 
-### 测试结果
+### Test Results
 
-测试结果，我们可以明显看出系统断路与恢复的整个过程。
+From the test output, we can clearly observe the entire process of the circuit tripping and recovering:
 
 ```java
-调用接口查询商品数据，productId=-1
-ProductInfo(id=null, name=降级商品, price=null, pictureList=null, specification=null, service=null, color=null, size=null, shopId=null, modifiedTime=null, cityId=null, cityName=null, brandId=null, brandName=null)
+Calling API to query product data, productId=-1
+ProductInfo(id=null, name=Degraded Product, price=null, pictureList=null, specification=null, service=null, color=null, size=null, shopId=null, modifiedTime=null, cityId=null, cityName=null, brandId=null, brandName=null)
 // ...
-// 这里重复打印了 20 次上面的结果
+// The above output repeats 20 times
 
 
-ProductInfo(id=null, name=降级商品, price=null, pictureList=null, specification=null, service=null, color=null, size=null, shopId=null, modifiedTime=null, cityId=null, cityName=null, brandId=null, brandName=null)
+ProductInfo(id=null, name=Degraded Product, price=null, pictureList=null, specification=null, service=null, color=null, size=null, shopId=null, modifiedTime=null, cityId=null, cityName=null, brandId=null, brandName=null)
 // ...
-// 这里重复打印了 8 次上面的结果
+// The above output repeats 8 times
 
 
-// 休眠 3s 后
-调用接口查询商品数据，productId=1
-ProductInfo(id=1, name=iphone7手机, price=5599.0, pictureList=a.jpg,b.jpg, specification=iphone7的规格, service=iphone7的售后服务, color=红色,白色,黑色, size=5.5, shopId=1, modifiedTime=2017-01-01 12:00:00, cityId=1, cityName=null, brandId=1, brandName=null)
+// After sleeping 3s
+Calling API to query product data, productId=1
+ProductInfo(id=1, name=iPhone 7, price=5599.0, pictureList=a.jpg,b.jpg, specification=iPhone 7 specs, service=iPhone 7 after-sales service, color=Red,White,Black, size=5.5, shopId=1, modifiedTime=2017-01-01 12:00:00, cityId=1, cityName=null, brandId=1, brandName=null)
 // ...
-// 这里重复打印了 69 次上面的结果
+// The above output repeats 69 times
 ```
 
-前 30 次请求，我们传入的 productId 为 -1，所以服务执行过程中会抛出异常。我们设置了最少 20 次请求通过断路器并且异常比例超出 40% 就触发断路。因此执行了 21 次接口调用，每次都抛异常并且走降级，21 次过后，断路器就被打开了。
+For the first 30 requests, we passed `productId=-1`, causing service execution to throw exceptions. Because we configured a minimum of 20 requests and an error threshold above 40%, Hystrix executed the call 21 times—each failing and falling back—and after the 21st request, the circuit breaker tripped to `Open`.
 
-之后的 9 次请求，都不会执行 `run()` 方法，也就不会打印以下信息。
+For the remaining 9 requests, `run()` was never invoked, so the following log line was no longer printed:
 
 ```c
-调用接口查询商品数据，productId=-1
+Calling API to query product data, productId=-1
 ```
 
-而是直接走降级逻辑，调用 getFallback() 执行。
+Instead, they went straight to `getFallback()`.
 
-休眠了 3s 后，我们在之后的 70 次请求中，都传入 productId 为 1。由于我们前面设置了 3000ms 过后断路器变为 `half-open` 状态。因此 Hystrix 会尝试执行请求，发现成功了，那么断路器关闭，之后的所有请求也都能正常调用了。
+After sleeping for 3 seconds, we sent 70 requests with `productId=1`. Since we configured `3000ms` as the sleep window before entering `Half-Open`, Hystrix let a probe request execute, saw that it succeeded, closed the circuit breaker, and allowed all subsequent requests to execute normally.
 
-### 参考内容
+### References
 
 1. [Hystrix issue 1459](https://github.com/Netflix/Hystrix/issues/1459)
 1. [Hystrix Metrics](https://github.com/Netflix/Hystrix/wiki/Configuration#metrics)

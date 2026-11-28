@@ -2,5 +2,12 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm run docs:build",
   "outputDirectory": "docs/.vitepress/dist",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/en/:path*",
+      "destination": "/:path*",
+      "permanent": true
+    }
+  ]
 }

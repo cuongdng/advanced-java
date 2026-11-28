@@ -1,41 +1,41 @@
-# 电商网站的商品详情页系统架构
+# Product Detail Page System Architecture for E-Commerce Websites
 
-## 小型电商网站的商品详情页系统架构
+## Product Detail Page Architecture for Small E-Commerce Websites
 
-小型电商网站的页面展示采用页面全量静态化的思想。数据库中存放了所有的商品信息，页面静态化系统，将数据填充进静态模板中，形成静态化页面，推入 Nginx 服务器。用户浏览网站页面时，取用一个已经静态化好的 html 页面，直接返回回去，不涉及任何的业务逻辑处理。
+Small e-commerce websites typically render pages using full page staticization. All product information is stored in the database, and a page staticization system populates that data into static templates to generate static HTML pages, which are then pushed to Nginx servers. When a user browses the site, Nginx grabs an already-generated static HTML page and returns it directly, with zero business logic execution involved.
 
 ![e-commerce-website-detail-page-architecture-1](./images/e-commerce-website-detail-page-architecture-1.png)
 
-下面是页面模板的简单 Demo 。
+Here is a simple demo of such a page template:
 
 ```html
 <html>
     <body>
-        商品名称：#{productName}<br />
-        商品价格：#{productPrice}<br />
-        商品描述：#{productDesc}
+        Product Name: #{productName}<br />
+        Product Price: #{productPrice}<br />
+        Product Description: #{productDesc}
     </body>
 </html>
 ```
 
-这样做，**好处**在于，用户每次浏览一个页面，不需要进行任何的跟数据库的交互逻辑，也不需要执行任何的代码，直接返回一个 html 页面就可以了，速度和性能非常高。
+The **upside** of this approach is that every time a user views a page, there is no database interaction and no application code to execute—just serving a static HTML file directly. Speed and performance are blazingly fast.
 
-对于小网站，页面很少，很实用，非常简单，Java 中可以使用 velocity、freemarker、thymeleaf 等等，然后做个 cms 页面内容管理系统，模板变更的时候，点击按钮或者系统自动化重新进行全量渲染。
+For small websites with very few pages, this is practical and super simple. In Java, you can use Velocity, FreeMarker, Thymeleaf, etc., build a CMS (Content Management System), and whenever a template changes, click a button—or let the system automatically trigger a job—to re-render everything.
 
-**坏处**在于，仅仅适用于一些小型的网站，比如页面的规模在几十到几万不等。对于一些大型的电商网站，亿级数量的页面，你说你每次页面模板修改了，都需要将这么多页面全量静态化，靠谱吗？每次渲染花个好几天时间，那你整个网站就废掉了。
+The **downside** is that it only works for small sites, say with dozens to tens of thousands of pages. For a large e-commerce platform with hundreds of millions of pages, imagine having to re-staticize all of them every time a page template changes—does that sound realistic? If every full render takes days, your entire site is basically dead in the water.
 
-## 大型电商网站的商品详情页系统架构
+## Product Detail Page Architecture for Large E-Commerce Websites
 
-大型电商网站商品详情页的系统设计中，当商品数据发生变更时，会将变更消息压入 MQ 消息队列中。**缓存服务**从消息队列中消费这条消息时，感知到有数据发生变更，便通过调用数据服务接口，获取变更后的数据，然后将整合好的数据推送至 redis 中。Nginx 本地缓存的数据是有一定的时间期限的，比如说 10 分钟，当数据过期之后，它就会从 redis 获取到最新的缓存数据，并且缓存到自己本地。
+In the product detail page architecture of a large e-commerce website, whenever product data changes, a change message is pushed into a Message Queue (MQ). When the **Cache Service** consumes that message from the MQ and detects a data change, it calls the Data Service API to fetch the updated data, aggregates it, and pushes the assembled data into Redis. Nginx's local cache has a TTL (for example, 10 minutes); once the cached data expires, Nginx fetches the latest cached data from Redis and caches it locally.
 
-用户浏览网页时，动态将 Nginx 本地数据渲染到本地 html 模板并返回给用户。
+When a user browses a product page, Nginx dynamically renders the locally cached data into a local HTML template and returns it to the user.
 
 ![e-commerce-website-detail-page-architecture-2](./images/e-commerce-website-detail-page-architecture-2.png)
 
-虽然没有直接返回 html 页面那么快，但是因为数据在本地缓存，所以也很快，其实耗费的也就是动态渲染一个 html 页面的性能。如果 html 模板发生了变更，不需要将所有的页面重新静态化，也不需要发送请求，没有网络请求的开销，直接将数据渲染进最新的 html 页面模板后响应即可。
+Although it's not quite as fast as serving a pre-built static HTML file directly, because the data lives in local cache, it's still very fast—the only overhead is dynamically rendering an HTML template. And if the HTML template changes, there's no need to re-staticize every page or send any network requests; you just render the data into the updated local HTML template and return the response.
 
-在这种架构下，我们需要**保证系统的高可用性**。
+Under this architecture, we must **guarantee high availability of the system**.
 
-如果系统访问量很高，Nginx 本地缓存过期失效了，redis 中的缓存也被 LRU 算法给清理掉了，那么会有较高的访问量，从缓存服务调用商品服务。但如果此时商品服务的接口发生故障，调用出现了延时，缓存服务全部的线程都被这个调用商品服务接口给耗尽了，每个线程去调用商品服务接口的时候，都会卡住很长时间，后面大量的请求过来都会卡在那儿，此时缓存服务没有足够的线程去调用其它一些服务的接口，从而导致整个大量的商品详情页无法正常显示。
+If traffic is very high and both the Nginx local cache expires and the Redis cache gets evicted by the LRU algorithm, a surge of requests will go through the Cache Service to call the Product Service. Now suppose the Product Service API runs into trouble and experiences high latency: all threads in the Cache Service get tied up calling the Product Service API. Every thread blocks for a long time, and massive incoming requests pile up right behind them. Soon the Cache Service has no free threads left to call any other services, causing huge numbers of product detail pages across the site to fail to load properly.
 
-这其实就是一个商品接口服务故障导致缓存服务资源耗尽的现象。
+This is a classic example of a failure in the Product Service API exhausting all thread resources in the Cache Service.

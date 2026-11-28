@@ -1,135 +1,135 @@
-# 分布式事务原理
+﻿# Distributed Transaction Principles
 
-## 面试题
+## Interview Questions
 
-分布式事务了解吗？你们是如何解决分布式事务问题的？
+Are you familiar with distributed transactions? How does your team solve distributed transaction problems?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-只要聊到你做了分布式系统，必问分布式事务，你对分布式事务一无所知的话，确实会很坑，你起码得知道有哪些方案，一般怎么来做，每个方案的优缺点是什么。
+Whenever you mention building distributed systems, distributed transactions are guaranteed to come up. If you know nothing about distributed transactions, you're in trouble—at minimum you need to know what approaches exist, how each works, and what their pros and cons are.
 
-现在面试，分布式系统成了标配，而分布式系统带来的**分布式事务**也成了标配了。因为你做系统肯定要用事务吧，如果是分布式系统，肯定要用分布式事务吧。先不说你搞过没有，起码你得明白有哪几种方案，每种方案可能有啥坑？比如 TCC 方案的网络问题、XA 方案的一致性问题。
+Today, distributed systems are interview table stakes, which means **distributed transactions** are table stakes too. You obviously need transactions in business systems; in a distributed system, that means distributed transactions. Even if you haven't built all of them yourself, you must understand the main patterns and their pitfalls—like network partitions in TCC or consistency/performance issues in XA.
 
-## 面试题剖析
+## Deep Dive
 
-分布式事务的实现主要有以下 6 种方案：
+There are 6 main approaches to implementing distributed transactions:
 
--   XA 方案
--   TCC 方案
--   SAGA 方案
--   本地消息表
--   可靠消息最终一致性方案
--   最大努力通知方案
+-   XA (Two-Phase Commit)
+-   TCC (Try-Confirm-Cancel)
+-   Saga
+-   Local Message Table
+-   Reliable Message Eventual Consistency
+-   Best-Effort Notification
 
-### 两阶段提交方案/XA 方案
+### Two-Phase Commit (2PC) / XA
 
-所谓的 XA 方案，即：两阶段提交，有一个**事务管理器**的概念，负责协调多个数据库（资源管理器）的事务，事务管理器先问问各个数据库你准备好了吗？如果每个数据库都回复 ok，那么就正式提交事务，在各个数据库上执行操作；如果任何其中一个数据库回答不 ok，那么就回滚事务。
+The XA approach uses Two-Phase Commit (2PC). There is a **Transaction Manager** coordinating transactions across multiple databases (**Resource Managers**). In Phase 1, the Transaction Manager asks each database: "Are you ready to commit?" If every database replies OK, Phase 2 commits the transaction across all databases; if *any* database responds NOT OK, the Transaction Manager rolls back across all of them.
 
-这种分布式事务方案，比较适合单块应用里，跨多个库的分布式事务，而且因为严重依赖于数据库层面来搞定复杂的事务，效率很低，绝对不适合高并发的场景。如果要玩儿，那么基于 `Spring + JTA` 就可以搞定，自己随便搜个 demo 看看就知道了。
+This approach works best within a monolithic application spanning multiple databases, and because it leans heavily on database-level locking to coordinate complex transactions, performance is terrible—definitely unsuitable for high-concurrency workloads. If you want to try it out, `Spring + JTA` sets it up easily; just look up any quick demo.
 
-这个方案，我们很少用，一般来说**某个系统内部如果出现跨多个库**的这么一个操作，是**不合规**的。我可以给大家介绍一下， 现在微服务，一个大的系统分成几十个甚至几百个服务。一般来说，我们的规定和规范，是要求**每个服务只能操作自己对应的一个数据库**。
+In practice, we rarely use XA. Generally, having a **single service reach across multiple databases** violates microservices boundaries. Let's be clear: in modern microservices, a large system is split into dozens or hundreds of services, and the standard architectural rule is that **each service may only access its own dedicated database**.
 
-如果你要操作别的服务对应的库，不允许直连别的服务的库，违反微服务架构的规范，你随便交叉胡乱访问，几百个服务的话，全体乱套，这样的一套服务是没法管理的，没法治理的，可能会出现数据被别人改错，自己的库被别人写挂等情况。
+Direct cross-database connections to another service's DB are strictly forbidden—they break microservice encapsulation. If hundreds of services start poking directly into each other's databases, everything turns into unmanageable spaghetti: other teams corrupt your schema or data, or write-lock your database down.
 
-如果你要操作别人的服务的库，你必须是通过**调用别的服务的接口**来实现，绝对不允许交叉访问别人的数据库。
+If you need to modify data owned by another service, you *must* go through **that service's API**—never access another service's database directly.
 
 ![distributed-transacion-XA](./images/distributed-transaction-XA.png)
 
-### TCC 方案
+### TCC
 
-TCC 的全称是： `Try` 、 `Confirm` 、 `Cancel` 。
+TCC stands for `Try`, `Confirm`, and `Cancel`:
 
--   Try 阶段：这个阶段说的是对各个服务的资源做检测以及对资源进行**锁定或者预留**。
--   Confirm 阶段：这个阶段说的是在各个服务中**执行实际的操作**。
--   Cancel 阶段：如果任何一个服务的业务方法执行出错，那么这里就需要**进行补偿**，就是执行已经执行成功的业务逻辑的回滚操作。（把那些执行成功的回滚）
+-   **Try phase**: Checks resources across participating services and **locks or reserves** the required capacity/funds.
+-   **Confirm phase**: Executes the **actual business operation** across all services using the reserved resources.
+-   **Cancel phase**: If any service's business logic fails, **compensating rollback** executes to undo/release every previously reserved/succeeded action.
 
-这种方案说实话几乎很少人使用，我们用的也比较少，但是也有使用的场景。因为这个**事务回滚**实际上是**严重依赖于你自己写代码来回滚和补偿**了，会造成补偿代码巨大，非常之恶心。
+Honestly, very few teams use TCC, and we only use it sparingly—because **transaction rollback relies entirely on hand-written rollback and compensation code**. That produces huge, ugly compensation logic that's painful to maintain.
 
-比如说我们，一般来说跟**钱**相关的，跟钱打交道的，**支付**、**交易**相关的场景，我们会用 TCC，严格保证分布式事务要么全部成功，要么全部自动回滚，严格保证资金的正确性，保证在资金上不会出现问题。
+Where do we actually use TCC? In **money-sensitive** scenarios—**payments**, **trading**, and financial ledger operations—where we strictly guarantee that a distributed transaction either succeeds completely or rolls back completely, ensuring zero discrepancies in funds.
 
-而且最好是你的各个业务执行的时间都比较短。
+It also works best when each participating operation executes quickly.
 
-但是说实话，一般尽量别这么搞，自己手写回滚逻辑，或者是补偿逻辑，实在太恶心了，那个业务代码是很难维护的。
+Still, avoid TCC unless you truly need it—hand-writing rollback and compensation paths for every branch is brutal to maintain.
 
 ![distributed-transacion-TCC](./images/distributed-transaction-TCC.png)
 
-### Saga 方案
+### Saga
 
-金融核心等业务可能会选择 TCC 方案，以追求强一致性和更高的并发量，而对于更多的金融核心以上的业务系统 往往会选择补偿事务，补偿事务处理在 30 多年前就提出了 Saga 理论，随着微服务的发展，近些年才逐步受到大家的关注。目前业界比较公认的是采用 Saga 作为长事务的解决方案。
+While core financial systems may choose TCC for strong consistency and high concurrency under short locks, many upper-layer business systems opt for compensating transactions. The Saga pattern was introduced over 30 years ago and has gained widespread attention in recent years alongside microservices, becoming an industry-recognized solution for long-running distributed transactions.
 
-#### 基本原理
+#### Core Principle
 
-业务流程中每个参与者都提交本地事务，若某一个参与者失败，则补偿前面已经成功的参与者。下图左侧是正常的事务流程，当执行到 T3 时发生了错误，则开始执行右边的事务补偿流程，反向执行 T3、T2、T1 的补偿服务 C3、C2、C1，将 T3、T2、T1 已经修改的数据补偿掉。
+Each participant in a business workflow commits its own local transaction; if any participant fails, compensating transactions are executed in reverse order for all previously completed participants. As shown below, the left side illustrates the normal forward flow; when an error occurs at `T3`, the right side triggers the compensation flow, executing compensating actions `C3`, `C2`, and `C1` in reverse to undo the changes made by `T3`, `T2`, and `T1`.
 
 ![distributed-transacion-TCC](./images/distributed-transaction-saga.png)
 
-#### 使用场景
+#### When to Use It
 
-对于一致性要求高、短流程、并发高 的场景，如：金融核心系统，会优先考虑 TCC 方案。而在另外一些场景下，我们并不需要这么强的一致性，只需要保证最终一致性即可。
+For short-lived, high-concurrency workflows requiring strong consistency—like core financial ledgers—TCC is preferred. In other scenarios, strong consistency isn't needed and **eventual consistency** suffices.
 
-比如 很多金融核心以上的业务（渠道层、产品层、系统集成层），这些系统的特点是最终一致即可、流程多、流程长、还可能要调用其它公司的服务。这种情况如果选择 TCC 方案开发的话，一来成本高，二来无法要求其它公司的服务也遵循 TCC 模式。同时流程长，事务边界太长，加锁时间长，也会影响并发性能。
+Take systems sitting above the financial core (channel layer, product layer, integration layer): they typically only require eventual consistency, involve many long-running steps, and may even call third-party/external company APIs. Using TCC here would be prohibitively expensive—and you can't force external partners to implement `Try/Confirm/Cancel` endpoints. Plus, long workflows mean long transaction boundaries and prolonged resource locks, tanking concurrency.
 
-所以 Saga 模式的适用场景是：
+So Saga fits scenarios where:
 
--   业务流程长、业务流程多；
--   参与者包含其它公司或遗留系统服务，无法提供 TCC 模式要求的三个接口。
+-   Business workflows are long-lived and involve many steps;
+-   Participants include external companies or legacy systems that cannot expose the three TCC interfaces.
 
-#### 优势
+#### Pros
 
--   一阶段提交本地事务，无锁，高性能；
--   参与者可异步执行，高吞吐；
--   补偿服务易于实现，因为一个更新操作的反向操作是比较容易理解的。
+-   Commits local transactions in one phase—lock-free and high-performance;
+-   Participants can execute asynchronously for high throughput;
+-   Compensation actions are relatively intuitive to implement (e.g., an inverse update).
 
-#### 缺点
+#### Cons
 
--   不保证事务的隔离性。
+-   Does not guarantee transaction isolation (dirty reads/writes between concurrent Sagas are possible unless mitigated at the application level).
 
-### 本地消息表
+### Local Message Table
 
-本地消息表其实是国外的 ebay 搞出来的这么一套思想。
+The Local Message Table pattern was popularized by eBay.
 
-这个大概意思是这样的：
+Here's roughly how it works:
 
-1. A 系统在自己本地一个事务里操作同时，插入一条数据到消息表；
-2. 接着 A 系统将这个消息发送到 MQ 中去；
-3. B 系统接收到消息之后，在一个事务里，往自己本地消息表里插入一条数据，同时执行其他的业务操作，如果这个消息已经被处理过了，那么此时这个事务会回滚，这样**保证不会重复处理消息**；
-4. B 系统执行成功之后，就会更新自己本地消息表的状态以及 A 系统消息表的状态；
-5. 如果 B 系统处理失败了，那么就不会更新消息表状态，那么此时 A 系统会定时扫描自己的消息表，如果有未处理的消息，会再次发送到 MQ 中去，让 B 再次处理；
-6. 这个方案保证了最终一致性，哪怕 B 事务失败了，但是 A 会不断重发消息，直到 B 那边成功为止。
+1. Within a single local database transaction, System A performs its business update *and* inserts a message row into its local message table;
+2. System A then publishes that message to the MQ;
+3. When System B receives the message, within a single local transaction it inserts a record into its own local message/dedup table and performs its business operation. If the message was already processed, the insert hits a unique constraint and rolls back, **guaranteeing idempotency (no duplicate processing)**;
+4. Once System B succeeds, it updates its local message status and notifies/updates System A's message table status;
+5. If System B fails, the message status isn't marked done. System A runs a scheduled job scanning its local message table for unprocessed messages and republishes them to the MQ for System B to retry;
+6. This guarantees **eventual consistency**: even if System B fails temporarily, System A keeps retrying until System B succeeds.
 
-这个方案说实话最大的问题就在于**严重依赖于数据库的消息表来管理事务**啥的，如果是高并发场景咋办呢？咋扩展呢？所以一般确实很少用。
+The biggest drawback of this approach is **heavy reliance on database message tables to manage transaction state**—how do you scale that under high concurrency? For that reason, it's rarely used in high-throughput systems.
 
 ![distributed-transaction-local-message-table](./images/distributed-transaction-local-message-table.png)
 
-### 可靠消息最终一致性方案
+### Reliable Message Eventual Consistency
 
-这个的意思，就是干脆不要用本地的消息表了，直接基于 MQ 来实现事务。比如阿里的 RocketMQ 就支持消息事务。
+This skips the local message table altogether and lets the **MQ broker itself handle transactional messaging**—for example, Alibaba's RocketMQ supports transactional messages natively.
 
-大概的意思就是：
+Here's the flow:
 
-1. A 系统先发送一个 prepared 消息到 mq，如果这个 prepared 消息发送失败那么就直接取消操作别执行了；
-2. 如果这个消息发送成功过了，那么接着执行本地事务，如果成功就告诉 mq 发送确认消息，如果失败就告诉 mq 回滚消息；
-3. 如果发送了确认消息，那么此时 B 系统会接收到确认消息，然后执行本地的事务；
-4. mq 会自动**定时轮询**所有 prepared 消息回调你的接口，问你，这个消息是不是本地事务处理失败了，所有没发送确认的消息，是继续重试还是回滚？一般来说这里你就可以查下数据库看之前本地事务是否执行，如果回滚了，那么这里也回滚吧。这个就是避免可能本地事务执行成功了，而确认消息却发送失败了。
-5. 这个方案里，要是系统 B 的事务失败了咋办？重试咯，自动不断重试直到成功，如果实在是不行，要么就是针对重要的资金类业务进行回滚，比如 B 系统本地回滚后，想办法通知系统 A 也回滚；或者是发送报警由人工来手工回滚和补偿。
-6. 这个还是比较合适的，目前国内互联网公司大都是这么玩儿的，要不你就用 RocketMQ 支持的，要不你就自己基于类似 ActiveMQ？RabbitMQ？自己封装一套类似的逻辑出来，总之思路就是这样子的。
+1. System A first sends a `prepared` (half) message to the MQ. If sending the `prepared` message fails, System A aborts immediately without executing its local transaction;
+2. If the `prepared` message succeeds, System A executes its local transaction. On success, it tells the MQ to commit/confirm the message; on failure, it tells the MQ to roll back/discard the message;
+3. Once confirmed, the MQ delivers the message to System B, which executes its local transaction;
+4. The MQ **periodically polls** System A's callback endpoint for any unresolved `prepared` messages, asking: "Did the local transaction succeed or fail—should I commit or roll back?" System A checks its database to see whether the local transaction committed or rolled back and replies accordingly. This handles the edge case where the local transaction succeeded, but the confirmation message to the MQ was lost;
+5. What if System B's local transaction fails? Retry automatically until it succeeds! If it still cannot succeed after retries, either trigger compensating rollbacks for critical financial workflows (e.g., System B rolls back locally and notifies System A to compensate), or fire an alert for manual intervention and reconciliation;
+6. This pattern works very well in practice and is widely adopted across Chinese internet companies—either directly via RocketMQ's built-in transaction support, or by wrapping similar logic on top of ActiveMQ/RabbitMQ.
 
 ![distributed-transaction-reliable-message](./images/distributed-transaction-reliable-message.png)
 
-### 最大努力通知方案
+### Best-Effort Notification
 
-这个方案的大致意思就是：
+Here is how Best-Effort Notification works:
 
-1. 系统 A 本地事务执行完之后，发送个消息到 MQ；
-2. 这里会有个专门消费 MQ 的**最大努力通知服务**，这个服务会消费 MQ 然后写入数据库中记录下来，或者是放入个内存队列也可以，接着调用系统 B 的接口；
-3. 要是系统 B 执行成功就 ok 了；要是系统 B 执行失败了，那么最大努力通知服务就定时尝试重新调用系统 B，反复 N 次，最后还是不行就放弃。
+1. After System A completes its local transaction, it sends a message to the MQ;
+2. A dedicated **Best-Effort Notification service** consumes from the MQ, persists a log in a database (or buffers it in an in-memory queue), and invokes System B's API;
+3. If System B succeeds, we're done. If System B fails, the notification service retries calling System B on a decaying schedule up to `N` attempts—and if it still fails after `N` tries, it gives up (often logging/alerting for reconciliation).
 
-### 你们公司是如何处理分布式事务的？
+### How Does Your Company Handle Distributed Transactions?
 
-如果你真的被问到，可以这么说，我们某某特别严格的场景，用的是 TCC 来保证强一致性；然后其他的一些场景基于阿里的 RocketMQ 来实现分布式事务。
+If an interviewer asks you directly, you can say: for ultra-strict financial scenarios, we use **TCC** to guarantee strong consistency; for other distributed workflows, we use **RocketMQ-based Reliable Message Eventual Consistency**.
 
-你找一个严格资金要求绝对不能错的场景，你可以说你是用的 TCC 方案；如果是一般的分布式事务场景，订单插入之后要调用库存服务更新库存，库存数据没有资金那么的敏感，可以用可靠消息最终一致性方案。
+Pick a strict money-movement scenario where errors are unacceptable and explain how you used TCC; for regular distributed workflows—say, inserting an order and updating inventory in the Inventory service, which isn't as sensitive as cash balances—explain how you used Reliable Message Eventual Consistency.
 
-友情提示一下，RocketMQ 3.2.6 之前的版本，是可以按照上面的思路来的，但是之后接口做了一些改变，我这里不再赘述了。
+Quick heads-up: versions prior to RocketMQ 3.2.6 followed the exact callback API described above, while newer versions updated the transaction listener API—we won't go into the API diff details here.
 
-当然如果你愿意，你可以参考可靠消息最终一致性方案来自己实现一套分布式事务，比如基于 RocketMQ 来玩儿。
+Of course, if you want hands-on practice, you can build your own reliable-message distributed transaction implementation using RocketMQ.

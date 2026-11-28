@@ -1,36 +1,36 @@
-# 如何实现分布式 Session？
+# How to Implement Distributed Sessions
 
-## 面试题
+## Interview Questions
 
-集群部署时的分布式 Session 如何实现？
+How do you implement distributed sessions in a clustered deployment?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-面试官问了你一堆 Dubbo 是怎么玩儿的，你会玩儿 Dubbo 就可以把单块系统弄成分布式系统，然后分布式之后接踵而来的就是一堆问题，最大的问题就是**分布式事务**、**接口幂等性**、**分布式锁**，还有最后一个就是**分布式 Session**。
+The interviewer has already grilled you on Dubbo—once you know Dubbo, you can split a monolith into a distributed system. And right behind splitting into a distributed system comes a whole wave of classic challenges: the biggest ones are **distributed transactions**, **API idempotency**, **distributed locks**, and finally **distributed sessions**.
 
-当然了，分布式系统中的问题何止这么一点，非常之多，复杂度很高，这里只是说一下常见的几个问题，也是面试的时候常问的几个。
+Of course, distributed systems bring far more headaches than just these—there are tons of them with high complexity—but these are the core ones interviewers almost always hit.
 
-## 面试题剖析
+## Deep Dive
 
-Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存在，然后每次发请求过来都带上一个特殊的 `jsessionid cookie` ，就根据这个东西，在服务端可以维护一个对应的 Session 域，里面可以放点数据。
+What is a Session? Your browser stores a cookie that persists for a period of time, and every request sent to the server includes a special `jsessionid` cookie. Using that ID, the server maintains a corresponding Session object in memory where it can store user state.
 
-一般的话只要你没关掉浏览器，Cookie 还在，那么对应的那个 Session 就在，但是如果 Cookie 没了，Session 也就没了。常见于什么购物车之类的东西，还有登录状态保存之类的。
+Normally, as long as you haven't closed your browser and the cookie is still there, your Session stays alive; once the cookie is gone, the Session is gone. Classic uses include shopping carts and authenticated login state.
 
-这个不多说了，懂 Java 的都该知道这个。
+No need to belabor that—any Java developer already knows how HTTP Sessions work.
 
-单块系统的时候这么玩儿 Session 没问题，但是你要是分布式系统呢，那么多的服务，Session 状态在哪儿维护啊？
+In a single-server monolith, storing Sessions in local server memory works fine. But in a distributed system with dozens of service instances behind a load balancer, **where do you store Session state**?
 
-其实方法很多，但是常见常用的是以下几种：
+There are plenty of ways to handle this, and here are the most common ones in practice:
 
-### 完全不用 Session
+### Go Completely Stateless (No Server-Side Session)
 
-使用 JWT Token 储存用户身份，然后再从数据库或者 cache 中获取其他的信息。这样无论请求分配到哪个服务器都无所谓。
+Store user identity in a **JWT Token**, and fetch any additional user/application state from a database or cache as needed. That way, it doesn't matter which backend server handles any given request.
 
 ### Tomcat + Redis
 
-这个其实还挺方便的，就是使用 Session 的代码，跟以前一样，还是基于 Tomcat 原生的 Session 支持即可，然后就是用一个叫做 `Tomcat RedisSessionManager` 的东西，让所有我们部署的 Tomcat 都将 Session 数据存储到 Redis 即可。
+This is actually quite convenient: your application code stays unchanged, using Tomcat's standard `HttpSession` API, and you plug in `Tomcat RedisSessionManager` so every Tomcat instance stores Session data in Redis instead of local heap memory.
 
-在 Tomcat 的配置文件中配置：
+Configure it in Tomcat's `context.xml`:
 
 ```xml
 <Valve className="com.orangefunction.tomcat.redissessions.RedisSessionHandlerValve" />
@@ -42,7 +42,7 @@ Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存
          maxInactiveInterval="60"/>
 ```
 
-然后指定 Redis 的 host 和 port 就 ok 了。
+Just point it at your Redis `host` and `port`, and you're good to go.
 
 ```xml
 <Valve className="com.orangefunction.tomcat.redissessions.RedisSessionHandlerValve" />
@@ -52,17 +52,17 @@ Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存
 	 maxInactiveInterval="60"/>
 ```
 
-还可以用上面这种方式基于 Redis 哨兵支持的 Redis 高可用集群来保存 Session 数据，都是 ok 的。
+You can also point it at a Redis Sentinel cluster as shown above for high-availability Session storage.
 
 ### Spring Session + Redis
 
-上面所说的第二种方式会与 Tomcat 容器重耦合，如果我要将 Web 容器迁移成 Jetty，难道还要重新把 Jetty 都配置一遍？
+The second approach couples tightly to Tomcat. If you decide to migrate your web container to Jetty, are you really going to reconfigure everything from scratch for Jetty?
 
-因为上面那种 Tomcat + Redis 的方式好用，但是会**严重依赖于 Web 容器**，不好将代码移植到其他 Web 容器上去，尤其是你要是换了技术栈咋整？比如换成了 Spring Cloud 或者是 Spring Boot 之类的呢？
+While Tomcat + Redis is easy to drop in, it **heavily depends on the web container**, making your app painful to port to another servlet container—or to modern stacks like Spring Boot and Spring Cloud.
 
-所以现在比较好的还是基于 Java 一站式解决方案，也就是 Spring。人家 Spring 基本上承包了大部分我们需要使用的框架，Spirng Cloud 做微服务，Spring Boot 做脚手架，所以用 Spring Session 是一个很好的选择。
+That's why the cleanest Java-native choice today is **Spring Session**—part of the Spring ecosystem that already powers most Java microservices (Spring Cloud, Spring Boot, etc.).
 
-在 pom.xml 中配置：
+Add the dependencies in `pom.xml`:
 
 ```xml
 <dependency>
@@ -77,7 +77,7 @@ Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存
 </dependency>
 ```
 
-在 Spring 配置文件中配置：
+Configure it in your Spring XML:
 
 ```xml
 <bean id="redisHttpSessionConfiguration"
@@ -101,7 +101,7 @@ Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存
 </bean>
 ```
 
-在 web.xml 中配置：
+Register the filter in `web.xml`:
 
 ```xml
 <filter>
@@ -114,7 +114,7 @@ Session 是啥？浏览器有个 Cookie，在一段时间内这个 Cookie 都存
 </filter-mapping>
 ```
 
-示例代码：
+Example controller code:
 
 ```java
 @RestController
@@ -135,6 +135,6 @@ public class TestController {
 }
 ```
 
-上面的代码就是 ok 的，给 Spring Session 配置基于 Redis 来存储 Session 数据，然后配置了一个 Spring Session 的过滤器，这样的话，Session 相关操作都会交给 Spring Session 来管了。接着在代码中，就用原生的 Session 操作，就是直接基于 Spring Session 从 Redis 中获取数据了。
+That's all it takes: Spring Session is configured to back Sessions with Redis, and `springSessionRepositoryFilter` intercepts incoming requests to wrap `HttpServletRequest` so all `getSession()` operations transparently read from and write to Redis. Meanwhile, your application code keeps using the standard `HttpSession` API.
 
-实现分布式的会话有很多种方式，我说的只不过是比较常见的几种方式，Tomcat + Redis 早期比较常用，但是会重耦合到 Tomcat 中；近些年，通过 Spring Session 来实现。
+There are many ways to implement distributed sessions, and these are just the most common ones: Tomcat + Redis was popular early on despite coupling tightly to Tomcat, while in recent years Spring Session (or stateless JWTs) has become the standard approach.

@@ -1,25 +1,25 @@
-# ES 生产集群架构
+# Elasticsearch Production Cluster Architecture
 
-## 面试题
+## Interview Questions
 
-ES 生产集群的部署架构是什么？每个索引的数据量大概有多少？每个索引大概有多少个分片？
+What is the deployment architecture of your ES production cluster? Roughly how much data is in each index? Roughly how many shards does each index have?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-这个问题，包括后面的 redis 什么的，谈到 es、redis、mysql 分库分表等等技术，面试必问！就是你生产环境咋部署的？说白了，这个问题没啥技术含量，就是看你有没有在真正的生产环境里干过这事儿！
+This question—just like similar ones for Redis or MySQL database/table sharding—is guaranteed to come up in interviews: how is it deployed in production? Frankly, there's no deep theory behind this question; the interviewer just wants to see **whether you've actually operated it in a real production environment!**
 
-有些同学可能是没在生产环境中干过的，没实际去拿线上机器部署过 es 集群，也没实际玩儿过，也没往 es 集群里面导入过几千万甚至是几亿的数据量，可能你就不太清楚这里面的一些生产项目中的细节。
+Candidates who have never worked in real production—never deployed an ES cluster on real servers or ingested tens or hundreds of millions of documents—often have no feel for production sizing and numbers.
 
-如果你是自己就玩儿过 demo，没碰过真实的 es 集群，那你可能此时会懵。别懵，你一定要云淡风轻的回答出来这个问题，表示你确实干过这事儿。
+If you've only played with a local demo and never touched a real ES cluster, you might freeze up here. Don't panic—answer calmly and matter-of-factly so you sound like someone who has genuinely run this in production.
 
-## 面试题剖析
+## Deep Dive
 
-其实这个问题没啥，如果你确实干过 es，那你肯定了解你们生产 es 集群的实际情况，部署了几台机器？有多少个索引？每个索引有多大数据量？每个索引给了多少个分片？你肯定知道！
+Actually, this one is easy: if you've truly worked with ES in production, you already know your cluster specs—how many nodes, how many indexes, how big each index is, and how many shards each index has.
 
-但是如果你确实没干过，也别虚，我给你说一个基本的版本，你到时候就简单说一下就好了。
+If you *haven't* operated a production cluster yourself, don't sweat it—here is a realistic baseline setup you can adapt and describe clearly:
 
--   es 生产集群我们部署了 5 台机器，每台机器是 6 核 64G 的，集群总内存是 320G。
--   我们 es 集群的日增量数据大概是 2000 万条，每天日增量数据大概是 500MB，每月增量数据大概是 6 亿，15G。目前系统已经运行了几个月，现在 es 集群里数据总量大概是 100G 左右。
--   目前线上有 5 个索引（这个结合你们自己业务来，看看自己有哪些数据可以放 es 的），每个索引的数据量大概是 20G，所以这个数据量之内，我们每个索引分配的是 8 个 shard，比默认的 5 个 shard 多了 3 个 shard。
+-   Our ES production cluster runs on 5 machines, each with 6 CPU cores and 64 GB RAM, giving 320 GB of total cluster memory.
+-   Daily incremental data is around 20 million documents (~500 MB/day), so monthly growth is roughly 600 million documents (~15 GB/month). Having run for several months, the cluster currently holds around 100 GB of data in total.
+-   We currently have 5 indexes in production (tie these to your own business domain—think about which entities in your project belong in ES), with each index around 20 GB. For that data size, we allocate 8 shards per index (3 more than the default 5 shards).
 
-大概就这么说一下就行了。
+Giving concrete, consistent numbers like that is all you need.

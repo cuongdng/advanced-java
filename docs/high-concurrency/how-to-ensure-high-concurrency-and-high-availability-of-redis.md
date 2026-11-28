@@ -1,26 +1,26 @@
-# 如何保证 redis 的高并发和高可用？
+# How to Ensure High Concurrency and High Availability of Redis
 
-## 面试题
+## Interview Questions
 
-如何保证 redis 的高并发和高可用？redis 的主从复制原理能介绍一下么？redis 的哨兵原理能介绍一下么？
+How do you ensure high concurrency and high availability in Redis? Can you explain how Redis master-slave replication works? Can you explain how Redis Sentinel works?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-其实问这个问题，主要是考考你，redis 单机能承载多高并发？如果单机扛不住如何扩容扛更多的并发？redis 会不会挂？既然 redis 会挂那怎么保证 redis 是高可用的？
+Really, asking this question is testing you on: how much concurrency can a single Redis instance handle? If a single node can't take the load, how do you scale out to handle more concurrency? Can Redis go down? And since Redis *can* go down, how do you guarantee Redis stays highly available?
 
-其实针对的都是项目中你肯定要考虑的一些问题，如果你没考虑过，那确实你对生产系统中的问题思考太少。
+These are all issues you're guaranteed to face in real projects. If you've never thought about them, then honestly you haven't thought nearly enough about production systems.
 
-## 面试题剖析
+## Deep Dive
 
-如果你用 redis 缓存技术的话，肯定要考虑如何用 redis 来加多台机器，保证 redis 是高并发的，还有就是如何让 redis 保证自己不是挂掉以后就直接死掉了，即 redis 高可用。
+If you're using Redis for caching, you have to think about how to add multiple machines to ensure high concurrency, and how to keep Redis from just dying outright when a node crashes—i.e., Redis high availability.
 
-由于此节内容较多，因此，会分为两个小节进行讲解。
+Because there's quite a lot to cover here, this topic is split into two sub-sections:
 
--   [redis 主从架构](./redis-master-slave.md)
--   [redis 基于哨兵实现高可用](./redis-sentinel.md)
+-   [Redis Master-Slave Architecture](./redis-master-slave.md)
+-   [High Availability with Redis Sentinel](./redis-sentinel.md)
 
-redis 实现**高并发**主要依靠**主从架构**，一主多从，一般来说，很多项目其实就足够了，单主用来写入数据，单机几万 QPS，多从用来查询数据，多个从实例可以提供每秒 10w 的 QPS。
+Redis achieves **high concurrency** primarily through a **master-slave architecture**—one master with multiple slaves. Generally speaking, that's plenty for many projects: a single master handles writes at tens of thousands of QPS, while multiple slaves handle reads, with multiple slave instances delivering 100,000+ QPS.
 
-如果想要在实现高并发的同时，容纳大量的数据，那么就需要 redis 集群，使用 redis 集群之后，可以提供每秒几十万的读写并发。
+If you need to achieve high concurrency *and* hold massive amounts of data at the same time, then you need Redis Cluster. With Redis Cluster, you can achieve hundreds of thousands of read/write QPS.
 
-redis 高可用，如果是做主从架构部署，那么加上哨兵就可以了，就可以实现，任何一个实例宕机，可以进行主备切换。
+For Redis high availability, if you deploy a master-slave architecture, adding Sentinel is all it takes—if any instance goes down, automatic master-slave failover kicks in.

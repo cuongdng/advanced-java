@@ -1,217 +1,198 @@
-# 互联网 Java 工程师进阶知识完全扫盲
+﻿# Complete Guide to Advanced Knowledge for Internet Java Engineers
 
-简体中文 | [English](./README.en.md)
+English | [Original Chinese Repository](https://github.com/doocs/advanced-java)
 
 [![stars](https://img.shields.io/github/stars/doocs/advanced-java?color=42b883&logo=github&style=flat-square&logoColor=ffffff)](https://github.com/doocs/advanced-java/stargazers)
 [![forks](https://img.shields.io/github/forks/doocs/advanced-java?color=42b883&logo=github&style=flat-square&logoColor=ffffff)](https://github.com/doocs/advanced-java/network/members)
 [![license](https://img.shields.io/github/license/doocs/advanced-java?color=42b883&style=flat-square&logo=homeassistantcommunitystore&logoColor=ffffff)](./LICENSE)
 [![doocs](https://img.shields.io/badge/org-join%20us-42b883?style=flat-square&logo=homeassistantcommunitystore&logoColor=ffffff)](https://doocs.github.io/#/?id=how-to-join)
 
-本项目大部分内容来自中华石杉，版权归作者所有，内容涵盖[高并发](#高并发架构)、[分布式](#分布式系统)、[高可用](#高可用架构)、[微服务](#微服务架构)、[海量数据处理](#海量数据处理)等领域知识。我们对这部分知识做了一个系统的整理，方便读者们学习查阅。
+Most of the content in this project comes from Zhonghua Shishan (中华石杉), with copyright belonging to the original author. It covers topics across [High-Concurrency Architecture](#high-concurrency-architecture), [Distributed Systems](#distributed-systems), [High-Availability Architecture](#high-availability-architecture), [Microservices Architecture](#microservices-architecture), and [Massive Data Processing](#massive-data-processing). We have systematically organized this material to make it easy for readers to study and reference.
 
-我们也在全力更新算法项目！如果你在准备笔面试算法，或者想进一步提升 coding 能力，欢迎 Star 关注 [doocs/leetcode](https://github.com/doocs/leetcode)
+We are also actively updating our algorithms repository! If you are preparing for coding interviews or want to further sharpen your coding skills, feel free to Star and follow [doocs/leetcode](https://github.com/doocs/leetcode).
 
-学习本项目之前，先来看看 [Discussions 讨论区](https://github.com/doocs/advanced-java/discussions/9)的技术面试官是怎么说的吧。本项目欢迎各位开发者朋友到 Discussions 讨论区分享自己的一些想法和实践经验。也不妨 Star 关注 [doocs/advanced-java](https://github.com/doocs/advanced-java)，随时追踪项目最新动态。
+Before diving into this project, check out what technical interviewers have to say in [GitHub Discussions](https://github.com/doocs/advanced-java/discussions/9). We welcome all developers to share their thoughts and practical experiences in Discussions, and feel free to Star [doocs/advanced-java](https://github.com/doocs/advanced-java) to stay up to date with the latest changes.
 
-## 高并发架构
+## High-Concurrency Architecture
 
-### [消息队列](/docs/high-concurrency/mq-interview.md)
+### [Message Queue](/docs/high-concurrency/mq-interview.md)
 
--   [为什么使用消息队列？消息队列有什么优点和缺点？Kafka、ActiveMQ、RabbitMQ、RocketMQ 都有什么优点和缺点？](/docs/high-concurrency/why-mq.md)
--   [如何保证消息队列的高可用？](/docs/high-concurrency/how-to-ensure-high-availability-of-message-queues.md)
--   [如何保证消息不被重复消费？（如何保证消息消费的幂等性）](/docs/high-concurrency/how-to-ensure-that-messages-are-not-repeatedly-consumed.md)
--   [如何保证消息的可靠性传输？（如何处理消息丢失的问题）](/docs/high-concurrency/how-to-ensure-the-reliable-transmission-of-messages.md)
--   [如何保证消息的顺序性？](/docs/high-concurrency/how-to-ensure-the-order-of-messages.md)
--   [如何解决消息队列的延时以及过期失效问题？消息队列满了以后该怎么处理？有几百万消息持续积压几小时，说说怎么解决？](/docs/high-concurrency/mq-time-delay-and-expired-failure.md)
--   [如果让你写一个消息队列，该如何进行架构设计啊？说一下你的思路。](/docs/high-concurrency/mq-design.md)
+-   [Why use a message queue? What are the pros and cons of message queues? What are the pros and cons of Kafka, ActiveMQ, RabbitMQ, and RocketMQ?](/docs/high-concurrency/why-mq.md)
+-   [How do you ensure high availability of a message queue?](/docs/high-concurrency/how-to-ensure-high-availability-of-message-queues.md)
+-   [How do you ensure messages are not consumed repeatedly? (How do you ensure idempotency in message consumption?)](/docs/high-concurrency/how-to-ensure-that-messages-are-not-repeatedly-consumed.md)
+-   [How do you ensure reliable message delivery? (How do you handle message loss?)](/docs/high-concurrency/how-to-ensure-the-reliable-transmission-of-messages.md)
+-   [How do you ensure message ordering?](/docs/high-concurrency/how-to-ensure-the-order-of-messages.md)
+-   [How do you solve message queue latency and message expiration issues? What do you do when the message queue is full? If millions of messages pile up for hours, how do you resolve it?](/docs/high-concurrency/mq-time-delay-and-expired-failure.md)
+-   [If you were asked to build a message queue from scratch, how would you design its architecture? Walk through your approach.](/docs/high-concurrency/mq-design.md)
 
-### [搜索引擎](/docs/high-concurrency/es-introduction.md)
+### [Search Engine](/docs/high-concurrency/es-introduction.md)
 
--   [ES 的分布式架构原理能说一下么（ES 是如何实现分布式的啊）？](/docs/high-concurrency/es-architecture.md)
--   [ES 写入数据的工作原理是什么啊？ES 查询数据的工作原理是什么啊？底层的 Lucene 介绍一下呗？倒排索引了解吗？](/docs/high-concurrency/es-write-query-search.md)
--   [ES 在数据量很大的情况下（数十亿级别）如何提高查询效率啊？](/docs/high-concurrency/es-optimizing-query-performance.md)
--   [ES 生产集群的部署架构是什么？每个索引的数据量大概有多少？每个索引大概有多少个分片？](/docs/high-concurrency/es-production-cluster.md)
+-   [Can you explain the distributed architecture principles of Elasticsearch (how ES achieves distribution)?](/docs/high-concurrency/es-architecture.md)
+-   [How does writing data to ES work? How does querying data in ES work? Tell us about the underlying Lucene? Are you familiar with inverted indexes?](/docs/high-concurrency/es-write-query-search.md)
+-   [How do you improve query performance in ES when data volume is huge (at the billions scale)?](/docs/high-concurrency/es-optimizing-query-performance.md)
+-   [What does an ES production cluster deployment architecture look like? Roughly how much data per index, and roughly how many shards per index?](/docs/high-concurrency/es-production-cluster.md)
 
-### 缓存
+### Cache
 
--   [在项目中缓存是如何使用的？缓存如果使用不当会造成什么后果？](/docs/high-concurrency/why-cache.md)
--   [Redis 和 Memcached 有什么区别？Redis 的线程模型是什么？为什么单线程的 Redis 比多线程的 Memcached 效率要高得多？](/docs/high-concurrency/redis-single-thread-model.md)
--   [Redis 都有哪些数据类型？分别在哪些场景下使用比较合适？](/docs/high-concurrency/redis-data-types.md)
--   [Redis 的过期策略都有哪些？手写一下 LRU 代码实现？](/docs/high-concurrency/redis-expiration-policies-and-lru.md)
--   [如何保证 Redis 高并发、高可用？Redis 的主从复制原理能介绍一下么？Redis 的哨兵原理能介绍一下么？](/docs/high-concurrency/how-to-ensure-high-concurrency-and-high-availability-of-redis.md)
--   [Redis 主从架构是怎样的？](/docs/high-concurrency/redis-master-slave.md)
--   [Redis 哨兵集群如何实现高可用？](/docs/high-concurrency/redis-sentinel.md)
--   [Redis 的持久化有哪几种方式？不同的持久化机制都有什么优缺点？持久化机制具体底层是如何实现的？](/docs/high-concurrency/redis-persistence.md)
--   [Redis 集群模式的工作原理能说一下么？在集群模式下，Redis 的 key 是如何寻址的？分布式寻址都有哪些算法？了解一致性 hash 算法吗？如何动态增加和删除一个节点？](/docs/high-concurrency/redis-cluster.md)
--   [了解什么是 Redis 的雪崩、穿透和击穿？Redis 崩溃之后会怎么样？系统该如何应对这种情况？如何处理 Redis 的穿透？](/docs/high-concurrency/redis-caching-avalanche-and-caching-penetration.md)
--   [如何保证缓存与数据库的双写一致性？](/docs/high-concurrency/redis-consistence.md)
--   [Redis 的并发竞争问题是什么？如何解决这个问题？了解 Redis 事务的 CAS 方案吗？](/docs/high-concurrency/redis-cas.md)
--   [生产环境中的 Redis 是怎么部署的？](/docs/high-concurrency/redis-production-environment.md)
--   [有了解过 Redis rehash 的过程吗？](/docs/high-concurrency/redis-rehash.md)
+-   [How is caching used in your projects? What consequences can improper cache usage cause?](/docs/high-concurrency/why-cache.md)
+-   [What are the differences between Redis and Memcached? What is Redis's thread model? Why is single-threaded Redis much faster than multi-threaded Memcached?](/docs/high-concurrency/redis-single-thread-model.md)
+-   [What data types does Redis support, and which scenarios is each best suited for?](/docs/high-concurrency/redis-data-types.md)
+-   [What expiration policies does Redis have? Can you write an LRU implementation by hand?](/docs/high-concurrency/redis-expiration-policies-and-lru.md)
+-   [How do you ensure high concurrency and high availability in Redis? Can you explain Redis master-slave replication and Sentinel principles?](/docs/high-concurrency/how-to-ensure-high-concurrency-and-high-availability-of-redis.md)
+-   [What does the Redis master-slave architecture look like?](/docs/high-concurrency/redis-master-slave.md)
+-   [How does a Redis Sentinel cluster achieve high availability?](/docs/high-concurrency/redis-sentinel.md)
+-   [What persistence mechanisms does Redis have? What are the pros and cons of each, and how do they work under the hood?](/docs/high-concurrency/redis-persistence.md)
+-   [How does Redis Cluster mode work? In cluster mode, how are Redis keys addressed? What distributed addressing algorithms exist? Are you familiar with consistent hashing, and how nodes are added or removed dynamically?](/docs/high-concurrency/redis-cluster.md)
+-   [Do you know what Redis cache avalanche, cache penetration, and cache breakdown are? What happens if Redis crashes, how should the system cope, and how do you handle cache penetration?](/docs/high-concurrency/redis-caching-avalanche-and-caching-penetration.md)
+-   [How do you ensure dual-write consistency between cache and database?](/docs/high-concurrency/redis-consistence.md)
+-   [What is the Redis concurrent contention problem, how do you solve it, and do you know the CAS approach with Redis transactions?](/docs/high-concurrency/redis-cas.md)
+-   [How is Redis deployed in a production environment?](/docs/high-concurrency/redis-production-environment.md)
+-   [Are you familiar with how Redis rehash works?](/docs/high-concurrency/redis-rehash.md)
 
-### 分库分表
+### Database and Table Sharding
 
--   [为什么要分库分表（设计高并发系统的时候，数据库层面该如何设计）？用过哪些分库分表中间件？不同的分库分表中间件都有什么优点和缺点？你们具体是如何对数据库如何进行垂直拆分或水平拆分的？](/docs/high-concurrency/database-shard.md)
--   [现在有一个未分库分表的系统，未来要分库分表，如何设计才可以让系统从未分库分表动态切换到分库分表上？](/docs/high-concurrency/database-shard-method.md)
--   [如何设计可以动态扩容缩容的分库分表方案？](/docs/high-concurrency/database-shard-dynamic-expand.md)
--   [分库分表之后，id 主键如何处理？](/docs/high-concurrency/database-shard-global-id-generate.md)
+-   [Why shard databases and tables (how should you design the database layer for a high-concurrency system)? Which sharding middleware have you used, what are their pros and cons, and how did you perform vertical or horizontal sharding?](/docs/high-concurrency/database-shard.md)
+-   [Suppose you have an unsharded system today that needs sharding later—how do you design a smooth, dynamic migration to a sharded database and tables?](/docs/high-concurrency/database-shard-method.md)
+-   [How do you design a database/table sharding solution that supports dynamic scaling out and scaling in?](/docs/high-concurrency/database-shard-dynamic-expand.md)
+-   [How do you handle primary key IDs after database and table sharding?](/docs/high-concurrency/database-shard-global-id-generate.md)
 
-### 读写分离
+### Read-Write Separation
 
--   [如何实现 MySQL 的读写分离？MySQL 主从复制原理是啥？如何解决 MySQL 主从同步的延时问题？](/docs/high-concurrency/mysql-read-write-separation.md)
+-   [How do you implement MySQL read-write separation? How does MySQL master-slave replication work? How do you handle MySQL replication lag?](/docs/high-concurrency/mysql-read-write-separation.md)
 
-### 高并发系统
+### High-Concurrency Systems
 
--   [如何设计一个高并发系统？](/docs/high-concurrency/high-concurrency-design.md)
+-   [How do you design a high-concurrency system?](/docs/high-concurrency/high-concurrency-design.md)
 
-## 分布式系统
+## Distributed Systems
 
-### [面试连环炮](/docs/distributed-system/distributed-system-interview.md)
+### [Rapid-Fire Interview Questions](/docs/distributed-system/distributed-system-interview.md)
 
-### 系统拆分
+### System Splitting
 
--   [为什么要进行系统拆分？如何进行系统拆分？拆分后不用 Dubbo 可以吗？](/docs/distributed-system/why-dubbo.md)
+-   [Why split a system? How do you split a system? Can you split a system without using Dubbo?](/docs/distributed-system/why-dubbo.md)
 
-### 分布式服务框架
+### Distributed Service Framework
 
--   [说一下 Dubbo 的工作原理？注册中心挂了可以继续通信吗？](/docs/distributed-system/dubbo-operating-principle.md)
--   [Dubbo 支持哪些序列化协议？说一下 Hessian 的数据结构？PB 知道吗？为什么 PB 的效率是最高的？](/docs/distributed-system/dubbo-serialization-protocol.md)
--   [Dubbo 负载均衡策略和集群容错策略都有哪些？动态代理策略呢？](/docs/distributed-system/dubbo-load-balancing.md)
--   [Dubbo 的 spi 思想是什么？](/docs/distributed-system/dubbo-spi.md)
--   [如何基于 Dubbo 进行服务治理、服务降级、失败重试以及超时重试？](/docs/distributed-system/dubbo-service-management.md)
--   [分布式服务接口的幂等性如何设计（比如不能重复扣款）？](/docs/distributed-system/distributed-system-idempotency.md)
--   [分布式服务接口请求的顺序性如何保证？](/docs/distributed-system/distributed-system-request-sequence.md)
--   [如何自己设计一个类似 Dubbo 的 RPC 框架？](/docs/distributed-system/dubbo-rpc-design.md)
--   [CAP 定理的 P 是什么？](/docs/distributed-system/distributed-system-cap.md)
+-   [How does Dubbo work? Can services still communicate if the registry center goes down?](/docs/distributed-system/dubbo-operating-principle.md)
+-   [What serialization protocols does Dubbo support? Describe Hessian's data structure. Do you know Protobuf (PB), and why is PB the most efficient?](/docs/distributed-system/dubbo-serialization-protocol.md)
+-   [What load balancing and cluster fault tolerance strategies does Dubbo offer? What about dynamic proxy strategies?](/docs/distributed-system/dubbo-load-balancing.md)
+-   [What is Dubbo's SPI design philosophy?](/docs/distributed-system/dubbo-spi.md)
+-   [How do you implement service governance, service degradation, failure retries, and timeout retries based on Dubbo?](/docs/distributed-system/dubbo-service-management.md)
+-   [How do you design idempotency for distributed service interfaces (e.g., preventing duplicate charges)?](/docs/distributed-system/distributed-system-idempotency.md)
+-   [How do you guarantee request ordering for distributed service interfaces?](/docs/distributed-system/distributed-system-request-sequence.md)
+-   [How would you design a Dubbo-like RPC framework yourself?](/docs/distributed-system/dubbo-rpc-design.md)
+-   [What is the "P" in the CAP theorem?](/docs/distributed-system/distributed-system-cap.md)
 
-### 分布式锁
+### Distributed Locks
 
--   [Zookeeper 都有哪些应用场景？](/docs/distributed-system/zookeeper-application-scenarios.md)
--   [使用 Redis 如何设计分布式锁？使用 Zookeeper 来设计分布式锁可以吗？以上两种分布式锁的实现方式哪种效率比较高？](/docs/distributed-system/distributed-lock-redis-vs-zookeeper.md)
+-   [What are the application scenarios of Zookeeper?](/docs/distributed-system/zookeeper-application-scenarios.md)
+-   [How do you design a distributed lock with Redis? Can you use Zookeeper instead? Which implementation is more efficient?](/docs/distributed-system/distributed-lock-redis-vs-zookeeper.md)
 
-### 分布式事务
+### Distributed Transactions
 
--   [分布式事务了解吗？你们如何解决分布式事务问题的？TCC 如果出现网络连不通怎么办？XA 的一致性如何保证？](/docs/distributed-system/distributed-transaction.md)
+-   [Are you familiar with distributed transactions? How do you solve distributed transaction issues? What happens if TCC encounters network failures? How does XA guarantee consistency?](/docs/distributed-system/distributed-transaction.md)
 
-### 分布式会话
+### Distributed Sessions
 
--   [集群部署时的分布式 Session 如何实现？](/docs/distributed-system/distributed-session.md)
+-   [How do you implement distributed sessions in a clustered deployment?](/docs/distributed-system/distributed-session.md)
 
-## 高可用架构
+## High-Availability Architecture
 
--   [Hystrix 介绍](/docs/high-availability/hystrix-introduction.md)
--   [电商网站详情页系统架构](/docs/high-availability/e-commerce-website-detail-page-architecture.md)
--   [Hystrix 线程池技术实现资源隔离](/docs/high-availability/hystrix-thread-pool-isolation.md)
--   [Hystrix 信号量机制实现资源隔离](/docs/high-availability/hystrix-semphore-isolation.md)
--   [Hystrix 隔离策略细粒度控制](/docs/high-availability/hystrix-execution-isolation.md)
--   [深入 Hystrix 执行时内部原理](/docs/high-availability/hystrix-process.md)
--   [基于 request cache 请求缓存技术优化批量商品数据查询接口](/docs/high-availability/hystrix-request-cache.md)
--   [基于本地缓存的 fallback 降级机制](/docs/high-availability/hystrix-fallback.md)
--   [深入 Hystrix 断路器执行原理](/docs/high-availability/hystrix-circuit-breaker.md)
--   [深入 Hystrix 线程池隔离与接口限流](/docs/high-availability/hystrix-thread-pool-current-limiting.md)
--   [基于 timeout 机制为服务接口调用超时提供安全保护](/docs/high-availability/hystrix-timeout.md)
+-   [Introduction to Hystrix](/docs/high-availability/hystrix-introduction.md)
+-   [E-Commerce Product Detail Page System Architecture](/docs/high-availability/e-commerce-website-detail-page-architecture.md)
+-   [Resource Isolation via Hystrix Thread Pools](/docs/high-availability/hystrix-thread-pool-isolation.md)
+-   [Resource Isolation via Hystrix Semaphores](/docs/high-availability/hystrix-semphore-isolation.md)
+-   [Fine-Grained Control of Hystrix Isolation Strategies](/docs/high-availability/hystrix-execution-isolation.md)
+-   [Deep Dive into Hystrix Execution Internals](/docs/high-availability/hystrix-process.md)
+-   [Optimizing Batch Product Query Interfaces with Hystrix Request Cache](/docs/high-availability/hystrix-request-cache.md)
+-   [Local Cache-Based Fallback Mechanism](/docs/high-availability/hystrix-fallback.md)
+-   [Deep Dive into Hystrix Circuit Breaker Execution Principles](/docs/high-availability/hystrix-circuit-breaker.md)
+-   [Deep Dive into Hystrix Thread Pool Isolation and Interface Rate Limiting](/docs/high-availability/hystrix-thread-pool-current-limiting.md)
+-   [Protecting Service Interface Calls Against Timeouts via the Timeout Mechanism](/docs/high-availability/hystrix-timeout.md)
 
-### 高可用系统
+### High-Availability Systems
 
--   如何设计一个高可用系统？
+-   How do you design a high-availability system?
 
-### 限流
+### Rate Limiting
 
--   [如何限流？在工作中是怎么做的？说一下具体的实现？](/docs/high-concurrency/how-to-limit-current.md)
+-   [How do you implement rate limiting? How have you done it in production? Walk through a concrete implementation.](/docs/high-concurrency/how-to-limit-current.md)
 
-### 熔断
+### Circuit Breaking
 
--   如何进行熔断？
--   熔断框架都有哪些？具体实现原理知道吗？
--   [熔断框架如何做技术选型？选用 Sentinel 还是 Hystrix？](/docs/high-availability/sentinel-vs-hystrix.md)
+-   How do you perform circuit breaking?
+-   What circuit-breaking frameworks exist, and how do they work under the hood?
+-   [How do you choose a circuit-breaking framework? Sentinel or Hystrix?](/docs/high-availability/sentinel-vs-hystrix.md)
 
-### 降级
+### Service Degradation (Fallback)
 
--   如何进行降级？
+-   How do you perform service degradation?
 
-## 微服务架构
+## Microservices Architecture
 
--   [微服务架构整个章节内容属额外新增，后续抽空更新，也欢迎读者们参与补充完善](https://github.com/doocs/advanced-java)
--   [关于微服务架构的描述](/docs/micro-services/microservices-introduction.md)
--   [从单体式架构迁移到微服务架构](/docs/micro-services/migrating-from-a-monolithic-architecture-to-a-microservices-architecture.md)
--   [微服务的事件驱动数据管理](/docs/micro-services/event-driven-data-management-for-microservices.md)
--   [选择微服务部署策略](/docs/micro-services/choose-microservice-deployment-strategy.md)
--   [微服务架构的优势与不足](/docs/micro-services/advantages-and-disadvantages-of-microservice.md)
+-   [The Microservices Architecture section is an extra addition that will be updated as time permits—contributions from readers are welcome](https://github.com/doocs/advanced-java)
+-   [Microservices Architecture Overview](/docs/micro-services/microservices-introduction.md)
+-   [Migrating from a Monolithic Architecture to a Microservices Architecture](/docs/micro-services/migrating-from-a-monolithic-architecture-to-a-microservices-architecture.md)
+-   [Event-Driven Data Management for Microservices](/docs/micro-services/event-driven-data-management-for-microservices.md)
+-   [Choosing a Microservices Deployment Strategy](/docs/micro-services/choose-microservice-deployment-strategy.md)
+-   [Advantages and Disadvantages of Microservices Architecture](/docs/micro-services/advantages-and-disadvantages-of-microservice.md)
 
-### Spring Cloud 微服务架构
+### Spring Cloud Microservices Architecture
 
--   [什么是微服务？微服务之间是如何独立通讯的？](/docs/micro-services/what's-microservice-how-to-communicate.md)
--   Spring Cloud 和 Dubbo 有哪些区别？
--   Spring Boot 和 Spring Cloud，谈谈你对它们的理解？
--   什么是服务熔断？什么是服务降级？
--   微服务的优缺点分别是什么？说一下你在项目开发中碰到的坑？
--   [你所知道的微服务技术栈都有哪些？](/docs/micro-services/micro-services-technology-stack.md)
--   [微服务治理策略](/docs/micro-services/micro-service-governance.md)
--   Eureka 和 Zookeeper 都可以提供服务注册与发现的功能，它们有什么区别？
--   [谈谈服务发现组件 Eureka 的主要调用过程？](/docs/micro-services/how-eureka-enable-service-discovery-and-service-registration.md)
+-   [What are microservices, and how do microservices communicate independently with one another?](/docs/micro-services/what's-microservice-how-to-communicate.md)
+-   What are the differences between Spring Cloud and Dubbo?
+-   Share your understanding of Spring Boot vs. Spring Cloud.
+-   What is service circuit breaking, and what is service degradation?
+-   What are the pros and cons of microservices, and what pitfalls have you hit in production?
+-   [What technologies make up the microservices tech stack?](/docs/micro-services/micro-services-technology-stack.md)
+-   [Microservices Governance Strategies](/docs/micro-services/micro-service-governance.md)
+-   Both Eureka and Zookeeper provide service registration and discovery—how do they differ?
+-   [Walk through the main invocation flow of the Eureka service discovery component.](/docs/micro-services/how-eureka-enable-service-discovery-and-service-registration.md)
 -   ......
 
-## 海量数据处理
+## Massive Data Processing
 
--   [如何从大量的 URL 中找出相同的 URL？](/docs/big-data/find-common-urls.md)
--   [如何从大量数据中找出高频词？](/docs/big-data/find-top-100-words.md)
--   [如何找出某一天访问百度网站最多的 IP？](/docs/big-data/find-top-1-ip.md)
--   [如何在大量的数据中找出不重复的整数？](/docs/big-data/find-no-repeat-number.md)
--   [如何在大量的数据中判断一个数是否存在？](/docs/big-data/find-a-number-if-exists.md)
--   [如何查询最热门的查询串？](/docs/big-data/find-hotest-query-string.md)
--   [如何统计不同电话号码的个数？](/docs/big-data/count-different-phone-numbers.md)
--   [如何从 5 亿个数中找出中位数？](/docs/big-data/find-mid-value-in-500-millions.md)
--   [如何按照 query 的频度排序？](/docs/big-data/sort-the-query-strings-by-counts.md)
--   [如何找出排名前 500 的数？](/docs/big-data/find-rank-top-500-numbers.md)
--   [讲讲大数据中 TopK 问题的常用套路？](/docs/big-data/topk-problems-and-solutions.md)
+-   [How do you find identical URLs from a massive set of URLs?](/docs/big-data/find-common-urls.md)
+-   [How do you find high-frequency words from massive data?](/docs/big-data/find-top-100-words.md)
+-   [How do you find the IP address that visited Baidu the most on a given day?](/docs/big-data/find-top-1-ip.md)
+-   [How do you find non-repeating integers in massive data?](/docs/big-data/find-no-repeat-number.md)
+-   [How do you check whether a number exists in massive data?](/docs/big-data/find-a-number-if-exists.md)
+-   [How do you find the hottest query strings?](/docs/big-data/find-hotest-query-string.md)
+-   [How do you count distinct phone numbers?](/docs/big-data/count-different-phone-numbers.md)
+-   [How do you find the median among 500 million numbers?](/docs/big-data/find-mid-value-in-500-millions.md)
+-   [How do you sort query strings by frequency?](/docs/big-data/sort-the-query-strings-by-counts.md)
+-   [How do you find the top 500 numbers?](/docs/big-data/find-rank-top-500-numbers.md)
+-   [What are the common patterns for Top-K problems in big data?](/docs/big-data/topk-problems-and-solutions.md)
 
-## Stars 趋势
+## Stars Trend
 
 <a href="https://github.com/doocs/advanced-java/stargazers" target="_blank"><img src="./images/starcharts.svg" alt="Stargazers over time" /></a>
 
-注：本趋势图由 [actions-starcharts](https://github.com/MaoLongLong/actions-starcharts) 自动定时刷新，作者 [@MaoLongLong](https://github.com/maolonglong)
+Note: This trend chart is automatically updated on a schedule by [actions-starcharts](https://github.com/MaoLongLong/actions-starcharts), created by [@MaoLongLong](https://github.com/maolonglong).
 
 ---
 
-## Doocs 社区优质项目
+## Featured Projects by Doocs Community
 
-Doocs 技术社区，致力于打造一个内容完整、持续成长的互联网开发者学习生态圈！以下是 Doocs 旗下的一些优秀项目，欢迎各位开发者朋友持续保持关注。
+The Doocs technical community is dedicated to building a comprehensive, continuously growing learning ecosystem for developers! Here are some featured projects under Doocs—feel free to follow and support them.
 
-| #   | 项目                                                              | 描述                                                                                             | 热度                                                                                                                            |
-| --- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | [advanced-java](https://github.com/doocs/advanced-java)           | 互联网 Java 工程师进阶知识完全扫盲：涵盖高并发、分布式、高可用、微服务、海量数据处理等领域知识。 | ![](https://badgen.net/github/stars/doocs/advanced-java) <br>![](https://badgen.net/github/forks/doocs/advanced-java)           |
-| 2   | [leetcode](https://github.com/doocs/leetcode)                     | 多种编程语言实现 LeetCode、《剑指 Offer（第 2 版）》、《程序员面试金典（第 6 版）》题解。        | ![](https://badgen.net/github/stars/doocs/leetcode) <br>![](https://badgen.net/github/forks/doocs/leetcode)                     |
-| 3   | [source-code-hunter](https://github.com/doocs/source-code-hunter) | 互联网常用组件框架源码分析。                                                                     | ![](https://badgen.net/github/stars/doocs/source-code-hunter) <br>![](https://badgen.net/github/forks/doocs/source-code-hunter) |
-| 4   | [jvm](https://github.com/doocs/jvm)                               | Java 虚拟机底层原理知识总结。                                                                    | ![](https://badgen.net/github/stars/doocs/jvm) <br>![](https://badgen.net/github/forks/doocs/jvm)                               |
-| 5   | [coding-interview](https://github.com/doocs/coding-interview)     | 代码面试题集，包括《剑指 Offer》、《编程之美》等。                                               | ![](https://badgen.net/github/stars/doocs/coding-interview) <br>![](https://badgen.net/github/forks/doocs/coding-interview)     |
-| 6   | [md](https://github.com/doocs/md)                                 | 一款高度简洁的微信 Markdown 编辑器。                                                             | ![](https://badgen.net/github/stars/doocs/md) <br>![](https://badgen.net/github/forks/doocs/md)                                 |
-| 7   | [technical-books](https://github.com/doocs/technical-books)       | 值得一看的技术书籍列表。                                                                         | ![](https://badgen.net/github/stars/doocs/technical-books) <br>![](https://badgen.net/github/forks/doocs/technical-books)       |
+| #   | Project                                                           | Description                                                                                                                                      | Popularity                                                                                                                      |
+| --- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [advanced-java](https://github.com/doocs/advanced-java)           | Complete guide to advanced knowledge for internet Java engineers: high concurrency, distributed systems, high availability, microservices, and massive data processing. | ![](https://badgen.net/github/stars/doocs/advanced-java) <br>![](https://badgen.net/github/forks/doocs/advanced-java)           |
+| 2   | [leetcode](https://github.com/doocs/leetcode)                     | Solutions in multiple programming languages for LeetCode, *Coding Interviews (2nd Ed.)*, and *Cracking the Coding Interview (6th Ed.)*.          | ![](https://badgen.net/github/stars/doocs/leetcode) <br>![](https://badgen.net/github/forks/doocs/leetcode)                     |
+| 3   | [source-code-hunter](https://github.com/doocs/source-code-hunter) | Source code analysis of widely used internet middleware and frameworks.                                                                          | ![](https://badgen.net/github/stars/doocs/source-code-hunter) <br>![](https://badgen.net/github/forks/doocs/source-code-hunter) |
+| 4   | [jvm](https://github.com/doocs/jvm)                               | Summary of Java Virtual Machine (JVM) internals and underlying principles.                                                                       | ![](https://badgen.net/github/stars/doocs/jvm) <br>![](https://badgen.net/github/forks/doocs/jvm)                               |
+| 5   | [coding-interview](https://github.com/doocs/coding-interview)     | Collection of coding interview problems, including *Sword to Offer* and *Beauty of Programming*.                                                 | ![](https://badgen.net/github/stars/doocs/coding-interview) <br>![](https://badgen.net/github/forks/doocs/coding-interview)     |
+| 6   | [md](https://github.com/doocs/md)                                 | A clean, minimalist WeChat Markdown editor.                                                                                                      | ![](https://badgen.net/github/stars/doocs/md) <br>![](https://badgen.net/github/forks/doocs/md)                                 |
+| 7   | [technical-books](https://github.com/doocs/technical-books)       | A curated list of technical books worth reading.                                                                                                 | ![](https://badgen.net/github/stars/doocs/technical-books) <br>![](https://badgen.net/github/forks/doocs/technical-books)       |
 
-## 贡献者
+## Contributors
 
-感谢以下所有朋友对 [Doocs 技术社区](https://github.com/doocs) 所做出的贡献，[参与项目维护请戳这儿](https://doocs.github.io/#/?id=how-to-join)。
+Thanks to all the friends who have contributed to the [Doocs technical community](https://github.com/doocs)! [Click here to join and help maintain the project](https://doocs.github.io/#/?id=how-to-join).
 
 <!-- ALL-CONTRIBUTORS-LIST: START - Do not remove or modify this section -->
 
 <a href="https://opencollective.com/doocs/contributors.svg?width=890&button=true"><img src="https://opencollective.com/doocs/contributors.svg?width=890&button=false" /></a>
 
 <!-- ALL-CONTRIBUTORS-LIST: END -->
-
-## 公众号
-
-[Doocs](https://github.com/doocs) 技术社区旗下唯一公众号「**Doocs**」​，欢迎扫码关注，**专注分享技术领域相关知识及行业最新资讯**。当然，也可以加我个人微信（备注：GitHub），拉你进技术交流群。
-
-<table>
-  <tr>
-    <td align="center" style="width: 260px;">
-      <img src="https://cdn-doocs.oss-cn-shenzhen.aliyuncs.com/gh/doocs/images/qrcode-for-doocs.png" style="width: 400px;"><br>
-    </td>
-    <td align="center" style="width: 260px;">
-      <img src="https://cdn-doocs.oss-cn-shenzhen.aliyuncs.com/gh/doocs/images/qrcode-for-yanglbme.png" style="width: 400px;"><br>
-    </td>
-  </tr>
-</table>
-
-关注「**Doocs**」公众号，回复 **PDF**，即可获取本项目离线 PDF 文档（283 页精华），学习更加方便！
-
-<img src="./images/pdf.png" style="width: 600px;"><br>

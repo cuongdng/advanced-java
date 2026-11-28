@@ -1,59 +1,59 @@
-# 主键 ID 如何处理？
+# How Should Primary Key IDs Be Handled After Sharding?
 
-## 面试题
+## Interview Question
 
-分库分表之后，id 主键如何处理？
+After database and table sharding, how do you generate primary key IDs?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-其实这是分库分表之后你必然要面对的一个问题，就是 id 咋生成？因为要是分成多个表之后，每个表都是从 1 开始累加，那肯定不对啊，需要一个**全局唯一**的 id 来支持。所以这都是你实际生产环境中必须考虑的问题。
+This is an unavoidable problem as soon as you shard your databases and tables: how do you generate IDs? Once one table is split into multiple tables, you obviously can't have every table auto-incrementing from `1` independently—you need **globally unique** IDs across all shards. So this is something you *must* think through in any real production environment.
 
-## 面试题剖析
+## Deep Dive
 
-### 基于数据库的实现方案
+### Database-Based Approaches
 
-#### 数据库自增 id
+#### Database Auto-Increment ID
 
-这个就是说你的系统里每次得到一个 id，都是往一个库的一个表里插入一条没什么业务含义的数据，然后获取一个数据库自增的一个 id。拿到这个 id 之后再往对应的分库分表里去写入。
+In this approach, every time your system needs an ID, it inserts a dummy row (with no real business meaning) into a dedicated table in a dedicated database to obtain an auto-incremented ID, and then uses that ID to insert the actual business record into the target sharded database/table.
 
-这个方案的好处就是方便简单，谁都会用；**缺点就是单库生成**自增 id，要是高并发的话，就会有瓶颈的；如果你硬是要改进一下，那么就专门开一个服务出来，这个服务每次就拿到当前 id 最大值，然后自己递增几个 id，一次性返回一批 id，然后再把当前最大 id 值修改成递增几个 id 之后的一个值；但是**无论如何都是基于单个数据库**。
+The upside is that it's dead simple—anyone can implement it. The **downside is that ID generation happens on a single database**, which quickly becomes a bottleneck under high concurrency. Even if you try to optimize it by building a dedicated ID service that fetches the current max ID, allocates a batch of N IDs in memory, and bumps the max ID in the database by N in one update, **it's still backed by a single database** at the end of the day.
 
-**适合的场景**：你分库分表就俩原因，要不就是单库并发太高，要不就是单库数据量太大；除非是你**并发不高，但是数据量太大**导致的分库分表扩容，你可以用这个方案，因为可能每秒最高并发最多就几百，那么就走单独的一个库和表生成自增主键即可。
+**When it fits**: Remember, you shard for two reasons—either single-DB concurrency is too high, or single-DB data volume is too large. If you sharded **not because concurrency is high, but purely because your data volume got too big** (say peak traffic is only a few hundred requests per second), then using a dedicated single database/table to hand out auto-increment IDs works fine.
 
-#### 设置数据库 sequence 或者表自增字段步长
+#### Database Sequence or Auto-Increment Step Size
 
-可以通过设置数据库 sequence 或者表的自增字段步长来进行水平伸缩。
+You can scale horizontally by configuring database sequences or table `auto_increment_increment` (step size) and `auto_increment_offset` (starting offset).
 
-比如说，现在有 8 个服务节点，每个服务节点使用一个 sequence 功能来产生 ID，每个 sequence 的起始 ID 不同，并且依次递增，步长都是 8。
+For example, suppose you have 8 service nodes (or DB instances), each generating IDs with a different starting offset and incrementing by a fixed step size of 8.
 
 ![database-id-sequence-step](./images/database-id-sequence-step.png)
 
-**适合的场景**：在用户防止产生的 ID 重复时，这种方案实现起来比较简单，也能达到性能目标。但是服务节点固定，步长也固定，将来如果还要增加服务节点，就不好搞了。
+**When it fits**: When you just need to prevent duplicate IDs, this is fairly simple to implement and can meet performance goals. However, the number of nodes and the step size are fixed upfront—if you ever need to add more ID-generating nodes later, it becomes really awkward to change.
 
 ### UUID
 
-好处就是本地生成，不要基于数据库来了；不好之处就是，UUID 太长了、占用空间大，**作为主键性能太差**了；更重要的是，UUID 不具有有序性，会导致 B+ 树索引在写的时候有过多的随机写操作（连续的 ID 可以产生部分顺序写），还有，由于在写的时候不能产生有顺序的 append 操作，而需要进行 insert 操作，将会读取整个 B+ 树节点到内存，在插入这条记录后会将整个节点写回磁盘，这种操作在记录占用空间比较大的情况下，性能下降明显。
+The upside of UUIDs is that they are generated locally with no database dependency. The downside is that a UUID is way too long and takes up a lot of storage—making it **terrible for primary key performance**. More importantly, UUIDs are not monotonically ordered, which causes excessive random writes in B+Tree indexes (whereas sequential IDs allow mostly sequential appends). Because inserts can't append cleanly in order, InnoDB has to read random B+Tree pages into memory, insert the record, and flush the dirty page back to disk. When rows are large, this degrades write performance dramatically.
 
-适合的场景：如果你是要随机生成个什么文件名、编号之类的，你可以用 UUID，但是作为主键是不能用 UUID 的。
+**When it fits**: If you need a random filename, tracking number, or token, UUIDs are great. Just don't use them as database primary keys!
 
 ```java
 UUID.randomUUID().toString().replace("-", "") -> sfsdf23423rr234sfdaf
 ```
 
-### 获取系统当前时间
+### Current System Timestamp
 
-这个就是获取当前时间即可，但是问题是，**并发很高的时候**，比如一秒并发几千，**会有重复的情况**，这个是肯定不合适的。基本就不用考虑了。
+This means just grabbing the current timestamp as the ID. The problem? **Under high concurrency**—say thousands of requests per second—**you will definitely get collisions**, so it's completely unusable on its own. Don't even bother considering it directly.
 
-适合的场景：一般如果用这个方案，是将当前时间跟很多其他的业务字段拼接起来，作为一个 id，如果业务上你觉得可以接受，那么也是可以的。你可以将别的业务字段值跟当前时间拼接起来，组成一个全局唯一的编号。
+**When it fits**: If you concatenate the current timestamp with several other business fields to form a composite ID, and that works for your business requirements, then it's viable. Combining business attributes with the timestamp can produce a globally unique serial number.
 
-### snowflake 算法
+### The Snowflake Algorithm
 
-snowflake 算法是 twitter 开源的分布式 id 生成算法，采用 Scala 语言实现，是把一个 64 位的 long 型的 id，1 个 bit 是不用的，用其中的 41 bits 作为毫秒数，用 10 bits 作为工作机器 id，12 bits 作为序列号。
+Snowflake is a distributed ID generation algorithm open-sourced by Twitter (originally implemented in Scala). It generates a 64-bit `long` ID composed of: 1 unused sign bit, 41 bits for a millisecond timestamp, 10 bits for the worker/machine ID, and 12 bits for a per-millisecond sequence number.
 
--   1 bit：不用，为啥呢？因为二进制里第一个 bit 为如果是 1，那么都是负数，但是我们生成的 id 都是正数，所以第一个 bit 统一都是 0。
--   41 bits：表示的是时间戳，单位是毫秒。41 bits 可以表示的数字多达 `2^41 - 1` ，也就是可以标识 `2^41 - 1` 个毫秒值，换算成年就是表示 69 年的时间。
--   10 bits：记录工作机器 id，代表的是这个服务最多可以部署在 2^10 台机器上，也就是 1024 台机器。但是 10 bits 里 5 个 bits 代表机房 id，5 个 bits 代表机器 id。意思就是最多代表 `2^5` 个机房（32 个机房），每个机房里可以代表 `2^5` 个机器（32 台机器）。
--   12 bits：这个是用来记录同一个毫秒内产生的不同 id，12 bits 可以代表的最大数字是 `2^12 - 1 = 4095` ，也就是说可以用这个 12 bits 代表的数字来区分**同一个毫秒内**的 4096 个（数字 0 到数字 4095）不同的 id。
+-   **1 bit**: Unused. Why? Because in signed binary, a leading `1` means a negative number, and we want all generated IDs to be positive—so the first bit is always `0`.
+-   **41 bits**: Timestamp in milliseconds. 41 bits can represent up to $2^{41} - 1$ milliseconds, which translates to roughly 69 years of timestamps.
+-   **10 bits**: Worker ID, allowing the ID generator service to be deployed on up to $2^{10} = 1,024$ machines. Those 10 bits are typically split into 5 bits for the datacenter ID and 5 bits for the machine ID—meaning up to $2^5 = 32$ datacenters, with up to $2^5 = 32$ machines per datacenter.
+-   **12 bits**: Sequence number for IDs generated within the same millisecond. 12 bits hold values up to $2^{12} - 1 = 4,095$, letting you distinguish up to 4,096 distinct IDs (`0` through `4095`) **within a single millisecond** on the same worker.
 
 ```sh
 0 | 0001100 10100010 10111110 10001001 01011100 00 | 10001 | 1 1001 | 0000 00000000
@@ -68,7 +68,7 @@ public class IdWorker {
 
     public IdWorker(long workerId, long datacenterId, long sequence) {
         // sanity check for workerId
-        // 这儿不就检查了一下，要求就是你传递进来的机房id和机器id不能超过32，不能小于0
+        // Check that the datacenter ID and worker ID passed in are within [0, 31]
         if (workerId > maxWorkerId || workerId < 0) {
             throw new IllegalArgumentException(
                     String.format("worker Id can't be greater than %d or less than 0", maxWorkerId));
@@ -91,10 +91,10 @@ public class IdWorker {
     private long workerIdBits = 5L;
     private long datacenterIdBits = 5L;
 
-    // 这个是二进制运算，就是 5 bit最多只能有31个数字，也就是说机器id最多只能是32以内
+    // Bitwise math: 5 bits can hold at most 31 (i.e., up to 32 worker IDs: 0..31)
     private long maxWorkerId = -1L ^ (-1L << workerIdBits);
 
-    // 这个是一个意思，就是 5 bit最多只能有31个数字，机房id最多只能是32以内
+    // Same here: 5 bits can hold at most 31 (up to 32 datacenter IDs: 0..31)
     private long maxDatacenterId = -1L ^ (-1L << datacenterIdBits);
     private long sequenceBits = 12L;
 
@@ -118,7 +118,7 @@ public class IdWorker {
     }
 
     public synchronized long nextId() {
-        // 这儿就是获取当前时间戳，单位是毫秒
+        // Get the current timestamp in milliseconds
         long timestamp = timeGen();
 
         if (timestamp < lastTimestamp) {
@@ -128,8 +128,8 @@ public class IdWorker {
         }
 
         if (lastTimestamp == timestamp) {
-            // 这个意思是说一个毫秒内最多只能有4096个数字
-            // 无论你传递多少进来，这个位运算保证始终就是在4096这个范围内，避免你自己传递个sequence超过了4096这个范围
+            // Up to 4096 sequence numbers within the same millisecond;
+            // this bitmask ensures the sequence stays within 0..4095 even if a larger initial value was passed
             sequence = (sequence + 1) & sequenceMask;
             if (sequence == 0) {
                 timestamp = tilNextMillis(lastTimestamp);
@@ -138,13 +138,13 @@ public class IdWorker {
             sequence = 0;
         }
 
-        // 这儿记录一下最近一次生成id的时间戳，单位是毫秒
+        // Record the timestamp (in ms) of the most recent ID generation
         lastTimestamp = timestamp;
 
-        // 这儿就是将时间戳左移，放到 41 bit那儿；
-        // 将机房 id左移放到 5 bit那儿；
-        // 将机器id左移放到5 bit那儿；将序号放最后12 bit；
-        // 最后拼接起来成一个 64 bit的二进制数字，转换成 10 进制就是个 long 型
+        // Shift timestamp left into the 41-bit slot,
+        // shift datacenterId left into its 5-bit slot,
+        // shift workerId left into its 5-bit slot, and place sequence in the lowest 12 bits;
+        // combine into a 64-bit binary number (a positive long in base 10)
         return ((timestamp - twepoch) << timestampLeftShift) | (datacenterId << datacenterIdShift)
                 | (workerId << workerIdShift) | sequence;
     }
@@ -161,7 +161,7 @@ public class IdWorker {
         return System.currentTimeMillis();
     }
 
-    // ---------------测试---------------
+    // --------------- Test ---------------
     public static void main(String[] args) {
         IdWorker worker = new IdWorker(1, 1, 1);
         for (int i = 0; i < 30; i++) {
@@ -170,13 +170,12 @@ public class IdWorker {
     }
 
 }
-
 ```
 
-怎么说呢，大概这个意思吧，就是说 41 bit 是当前毫秒单位的一个时间戳，就这意思；然后 5 bit 是你传递进来的一个**机房** id（但是最大只能是 32 以内），另外 5 bit 是你传递进来的**机器** id（但是最大只能是 32 以内），剩下的那个 12 bit 序列号，就是如果跟你上次生成 id 的时间还在一个毫秒内，那么会把顺序给你累加，最多在 4096 个序号以内。
+So to put it plainly: 41 bits represent the current timestamp in milliseconds; 5 bits hold the **datacenter** ID you pass in (up to 32); another 5 bits hold the **machine/worker** ID you pass in (up to 32); and the remaining 12 bits are a sequence counter that increments up to 4,096 values whenever multiple IDs are requested within the exact same millisecond.
 
-所以你自己利用这个工具类，自己搞一个服务，然后对每个机房的每个机器都初始化这么一个东西，刚开始这个机房的这个机器的序号就是 0。然后每次接收到一个请求，说这个机房的这个机器要生成一个 id，你就找到对应的 Worker 生成。
+With this utility class, you can spin up your own ID service where every machine in every datacenter initializes an `IdWorker` (starting its sequence at 0). Whenever a request arrives at that machine asking for an ID, the corresponding worker generates one immediately.
 
-利用这个 snowflake 算法，你可以开发自己公司的服务，甚至对于机房 id 和机器 id，反正给你预留了 5 bit + 5 bit，你换成别的有业务含义的东西也可以的。
+Using Snowflake, you can build your own internal ID service—and since 5 + 5 bits are reserved for datacenter and worker IDs, you can even repurpose those bits for other business-meaningful identifiers if you want.
 
-这个 snowflake 算法相对来说还是比较靠谱的，所以你要真是搞分布式 id 生成，如果是高并发啥的，那么用这个应该性能比较好，一般每秒几万并发的场景，也足够你用了。
+Overall, Snowflake is a rock-solid, battle-tested choice. If you need distributed ID generation under high concurrency, it delivers awesome performance—easily handling tens of thousands of requests per second without breaking a sweat.

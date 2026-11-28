@@ -1,63 +1,63 @@
-# 如何解决消息队列的延时以及过期失效问题？
+# How to Handle Message Queue Delays and Message Expiration?
 
-## 面试题
+## Interview Questions
 
-如何解决消息队列的延时以及过期失效问题？消息队列满了以后该怎么处理？有几百万消息持续积压几小时，说说怎么解决？
+How do you solve message queue delays and message expiration failures? What do you do when the message queue is full? Suppose millions of messages have been piling up for hours—how would you fix it?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-你看这问法，其实本质针对的场景，都是说，可能你的消费端出了问题，不消费了；或者消费的速度极其慢。接着就坑爹了，可能你的消息队列集群的磁盘都快写满了，都没人消费，这个时候怎么办？或者是这整个就积压了几个小时，你这个时候怎么办？或者是你积压的时间太长了，导致比如 RabbitMQ 设置了消息过期时间后就没了怎么办？
+Look closely at how this question is phrased—all three parts point to the same underlying crisis: your consumer broke and stopped consuming, or its consumption rate dropped to a crawl. Then things go downhill fast: your MQ cluster's disks are about to fill up because nobody is draining the queues, messages have been backing up for hours, or worse, RabbitMQ's message TTL kicked in and messages are silently expiring and vanishing. What do you do?
 
-所以就这事儿，其实线上挺常见的，一般不出，一出就是大 case。一般常见于，举个例子，消费端每次消费之后要写 mysql，结果 mysql 挂了，消费端 hang 那儿了，不动了；或者是消费端出了个什么岔子，导致消费速度极其慢。
+This happens fairly often in production—not every day, of course, but when it hits, it's a major incident. A classic trigger: the consumer writes to MySQL on every message, MySQL goes down, and the consumer hangs there doing nothing; or a bug on the consumer side slows processing down by 100x.
 
-## 面试题剖析
+## Deep Dive
 
-关于这个事儿，我们一个一个来梳理吧，先假设一个场景，我们现在消费端出故障了，然后大量消息在 mq 里积压，现在出事故了，慌了。
+Let's walk through this step by step. Suppose our consumer broke, millions of messages piled up in the MQ, and we've got a live production incident on our hands.
 
-### 大量消息在 mq 里积压了几个小时了还没解决
+### Millions of Messages Backlogged in MQ for Hours
 
-几千万条数据在 MQ 里积压了七八个小时，从下午 4 点多，积压到了晚上 11 点多。这个是我们真实遇到过的一个场景，确实是线上故障了，这个时候要不然就是修复 consumer 的问题，让它恢复消费速度，然后傻傻的等待几个小时消费完毕。这个肯定不能在面试的时候说吧。
+Tens of millions of messages piled up in the MQ for seven or eight hours—from 4 PM all the way past 11 PM. This is a real incident we actually went through. Once you fix the consumer bug and restore its consumption speed, are you just going to sit there twiddling your thumbs for hours waiting for it to catch up? Obviously you can't say *that* in an interview!
 
-一个消费者一秒是 1000 条，一秒 3 个消费者是 3000 条，一分钟就是 18 万条。所以如果你积压了几百万到上千万的数据，即使消费者恢复了，也需要大概 1 小时的时间才能恢复过来。
+Suppose 1 consumer processes 1,000 messages/sec, so 3 consumers process 3,000/sec, or 180,000/min. If you have millions or tens of millions of messages backlogged, even after fixing the consumers it'll still take an hour or more to drain.
 
-一般这个时候，只能临时紧急扩容了，具体操作步骤和思路如下：
+In that situation, your only option is an emergency temporary scale-out. Here is the exact playbook:
 
--   先修复 consumer 的问题，确保其恢复消费速度，然后将现有 consumer 都停掉。
--   新建一个 topic，partition 是原来的 10 倍，临时建立好原先 10 倍的 queue 数量。
--   然后写一个临时的分发数据的 consumer 程序，这个程序部署上去消费积压的数据，**消费之后不做耗时的处理**，直接均匀轮询写入临时建立好的 10 倍数量的 queue。
--   接着临时征用 10 倍的机器来部署 consumer，每一批 consumer 消费一个临时 queue 的数据。这种做法相当于是临时将 queue 资源和 consumer 资源扩大 10 倍，以正常的 10 倍速度来消费数据。
--   等快速消费完积压数据之后，**得恢复原先部署的架构**，**重新**用原先的 consumer 机器来消费消息。
+-   First, fix the consumer issue so it can process at normal speed again, then stop all existing consumers.
+-   Create a new topic with 10x the partitions (or temporarily spin up 10x the number of queues).
+-   Write a temporary dispatcher consumer program, deploy it to consume the backlogged messages, and—**without doing any slow business logic**—simply round-robin forward those messages evenly across the 10x temporary queues.
+-   Temporarily provision 10x the consumer machines/instances, with each batch of consumers reading from one of the temporary queues. Effectively, you've temporarily scaled both queue resources and consumer capacity by 10x, draining the backlog at 10x normal speed.
+-   Once the backlog is cleared, **restore the original deployment architecture** and switch back to the original consumers.
 
-### mq 中的消息过期失效了
+### Messages in MQ Expired (TTL)
 
-假设你用的是 RabbitMQ，RabbtiMQ 是可以设置过期时间的，也就是 TTL。如果消息在 queue 中积压超过一定的时间就会被 RabbitMQ 给清理掉，这个数据就没了。那这就是第二个坑了。这就不是说数据会大量积压在 mq 里，而是**大量的数据会直接搞丢**。
+Suppose you're using RabbitMQ, which supports message expiration (`TTL`). If messages sit unconsumed in a queue longer than the TTL, RabbitMQ cleans them up—and that data is gone! Now you've hit trap #2: you don't even have a massive backlog sitting in the queue anymore—instead, **huge amounts of data were silently dropped**.
 
-这个情况下，就不是说要增加 consumer 消费积压的消息，因为实际上没啥积压，而是丢了大量的消息。我们可以采取一个方案，就是**批量重导**，这个我们之前线上也有类似的场景干过。就是大量积压的时候，我们当时就直接丢弃数据了，然后等过了高峰期以后，比如大家一起喝咖啡熬夜到晚上 12 点以后，用户都睡觉了。这个时候我们就开始写程序，将丢失的那批数据，写个临时程序，一点一点的查出来，然后重新灌入 mq 里面去，把白天丢的数据给他补回来。也只能是这样了。
+In this case, adding more consumers won't help because the messages are already gone. The solution here is **batch re-import (backfill)**—something we've actually had to do in production too. During the flood, we accepted dropping the expired messages, and then after peak hours—like staying up past midnight drinking coffee once users are asleep—we wrote a one-off script to query the lost batch of records from the database bit by bit and re-publish them to the MQ to make up for what was lost during the day. Sometimes that's really all you can do.
 
-假设 1 万个订单积压在 mq 里面，没有处理，其中 1000 个订单都丢了，你只能手动写程序把那 1000 个订单给查出来，手动发到 mq 里去再补一次。
+Suppose 10,000 orders backed up in the MQ and 1,000 of them expired and vanished—you have no choice but to write a script to query those 1,000 orders and manually re-publish them to the MQ.
 
-### mq 都快写满了
+### MQ Is Almost Full (Out of Disk)
 
-如果消息积压在 mq 里，你很长时间都没有处理掉，此时导致 mq 都快写满了，咋办？这个还有别的办法吗？没有，谁让你第一个方案执行的太慢了，你临时写程序，接入数据来消费，**消费一个丢弃一个，都不要了**，快速消费掉所有的消息。然后走第二个方案，到了晚上再补数据吧。
+What if messages have been piling up so long that the MQ's disks are nearly full? Any magic trick left? Nope—you waited too long to execute option 1! At that point, deploy a temporary consumer that pulls messages and **immediately discards every single one** to drain the queue as fast as possible so the broker doesn't crash. Then follow option 2: backfill the dropped data later that night.
 
 ---
 
-对于 RocketMQ，官方针对消息积压问题，提供了解决方案。
+For **RocketMQ**, the official documentation also provides several strategies for handling message backlogs:
 
-### 1. 提高消费并行度
+### 1. Increase Consumption Parallelism
 
-绝大部分消息消费行为都属于 IO 密集型，即可能是操作数据库，或者调用 RPC，这类消费行为的消费速度在于后端数据库或者外系统的吞吐量，通过增加消费并行度，可以提高总的消费吞吐量，但是并行度增加到一定程度，反而会下降。所以，应用必须要设置合理的并行度。 如下有几种修改消费并行度的方法：
+Most message consumption is I/O-bound (database operations or RPC calls), so consumption speed depends on backend DB or downstream throughput. Increasing parallelism boosts overall throughput—though past a certain point, contention causes throughput to drop again, so you must tune concurrency sensibly. Two ways to adjust parallelism:
 
-同一个 ConsumerGroup 下，通过增加 Consumer 实例数量来提高并行度（需要注意的是超过订阅队列数的 Consumer 实例无效）。可以通过加机器，或者在已有机器启动多个进程的方式。
-提高单个 Consumer 的消费并行线程，通过修改参数 consumeThreadMin、consumeThreadMax 实现。
+-   Within the same `ConsumerGroup`, add more Consumer instances to raise parallelism (note: having more Consumer instances than subscribed queues yields no extra benefit). You can add machines or launch multiple processes on existing hosts.
+-   Increase consumer worker threads on each Consumer by tuning `consumeThreadMin` and `consumeThreadMax`.
 
-### 2. 批量方式消费
+### 2. Batch Consumption
 
-某些业务流程如果支持批量方式消费，则可以很大程度上提高消费吞吐量，例如订单扣款类应用，一次处理一个订单耗时 1 s，一次处理 10 个订单可能也只耗时 2 s，这样即可大幅度提高消费的吞吐量，通过设置 consumer 的 consumeMessageBatchMaxSize 返个参数，默认是 1，即一次只消费一条消息，例如设置为 N，那么每次消费的消息数小于等于 N。
+If your business flow supports batching, it can dramatically increase throughput. For example, in an order-deduction service, processing 1 order might take 1s, while processing 10 orders in one batch might only take 2s—a massive throughput gain. You can configure this via the consumer's `consumeMessageBatchMaxSize` parameter (default is `1`, meaning one message at a time; setting it to `N` lets each batch receive up to `N` messages).
 
-### 3. 跳过非重要消息
+### 3. Skip Non-Critical Messages
 
-发生消息堆积时，如果消费速度一直追不上发送速度，如果业务对数据要求不高的话，可以选择丢弃不重要的消息。例如，当某个队列的消息数堆积到 100000 条以上，则尝试丢弃部分或全部消息，这样就可以快速追上发送消息的速度。示例代码如下：
+During a backlog, if consumption can't keep up with production and strict data retention isn't required, you can discard unimportant messages. For instance, if a queue's backlog exceeds 100,000 messages, drop some or all of them so the consumer can quickly catch up to the producer. Sample code:
 
 ```java
 public ConsumeConcurrentlyStatus consumeMessage(
@@ -68,22 +68,22 @@ public ConsumeConcurrentlyStatus consumeMessage(
             msgs.get(0).getProperty(Message.PROPERTY_MAX_OFFSET);
     long diff = Long.parseLong(maxOffset) - offset;
     if (diff > 100000) {
-        // TODO 消息堆积情况的特殊处理
+        // TODO Special handling for message backlog
         return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
     }
-    // TODO 正常消费过程
+    // TODO Normal message consumption flow
     return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 }
 ```
 
-### 4. 优化每条消息消费过程
+### 4. Optimize Per-Message Processing
 
-举例如下，某条消息的消费过程如下：
+For example, suppose processing a single message involves:
 
--   根据消息从 DB 查询【数据 1】
--   根据消息从 DB 查询【数据 2】
--   复杂的业务计算
--   向 DB 插入【数据 3】
--   向 DB 插入【数据 4】
+-   Query DB for `[Data 1]` based on message
+-   Query DB for `[Data 2]` based on message
+-   Complex business calculation
+-   Insert `[Data 3]` into DB
+-   Insert `[Data 4]` into DB
 
-这条消息的消费过程中有 4 次与 DB 的 交互，如果按照每次 5ms 计算，那么总共耗时 20ms，假设业务计算耗时 5ms，那么总过耗时 25ms，所以如果能把 4 次 DB 交互优化为 2 次，那么总耗时就可以优化到 15ms，即总体性能提高了 40%。所以应用如果对时延敏感的话，可以把 DB 部署在 SSD 硬盘，相比于 SCSI 磁盘，前者的 RT 会小很多。
+That's 4 DB round-trips per message. At 5ms per DB call, that's 20ms for DB I/O plus 5ms for business logic = 25ms total. If you can consolidate those 4 DB calls down to 2, total latency drops to 15ms—a 40% performance improvement. Also, for latency-sensitive applications, deploying the DB on SSDs rather than SCSI drives dramatically reduces round-trip time (RT).

@@ -1,19 +1,19 @@
-# 如何统计不同电话号码的个数？
+# How to Count the Number of Distinct Phone Numbers?
 
-## 题目描述
+## Problem Description
 
-已知某个文件内包含一些电话号码，每个号码为 8 位数字，统计不同号码的个数。
+Given a file containing phone numbers, where each phone number has 8 digits, count how many distinct phone numbers there are.
 
-## 解答思路
+## Solution Approach
 
-这道题本质还是求解**数据重复**的问题，对于这类问题，一般首先考虑位图法。
+At its core, this problem is still about handling **data duplication**—for this type of problem, you should generally think of the **bitmap** approach first.
 
-对于本题，8 位电话号码可以表示的号码个数为 10<sup>8</sup> 个，即 1 亿个。我们每个号码用一个 bit 来表示，则总共需要 1 亿个 bit，内存占用约 12M。
+For this problem, an 8-digit phone number can represent 10<sup>8</sup> possible numbers, i.e., 100 million numbers. If we represent each number with 1 bit, we need 100 million bits in total, which takes roughly 12MB of memory.
 
-**思路如下**：
+**Here is the approach**:
 
-申请一个位图数组，长度为 1 亿，初始化为 0。然后遍历所有电话号码，把号码对应的位图中的位置置为 1。遍历完成后，如果 bit 为 1，则表示这个电话号码在文件中存在，否则不存在。bit 值为 1 的数量即为 不同电话号码的个数。
+Allocate a bitmap array of length 100 million and initialize all bits to 0. Then iterate over all phone numbers and set the corresponding position in the bitmap to 1. Once the traversal is complete, a bit equal to 1 means that phone number exists in the file; otherwise it does not. The total count of bits set to 1 is the number of distinct phone numbers.
 
-## 方法总结
+## Summary
 
-求解数据重复问题，记得考虑位图法。
+When solving data deduplication problems, remember to consider the bitmap approach.

@@ -1,52 +1,52 @@
-# 如何基于 Dubbo 进行服务治理
+# Service Governance Based on Dubbo
 
-## 面试题
+## Interview Questions
 
-如何基于 dubbo 进行服务治理、服务降级、失败重试以及超时重试？
+How do you implement service governance, service degradation (fallback), failure retries, and timeout retries using Dubbo?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-服务治理，这个问题如果问你，其实就是看看你有没有**服务治理**的思想，因为这个是做过复杂微服务的人肯定会遇到的一个问题。
+**Service governance**: When an interviewer asks this, they're testing whether you actually think in terms of service governance—because anyone who's built a complex microservices system inevitably runs into it.
 
-**服务降级**，这个是涉及到复杂分布式系统中必备的一个话题，因为分布式系统互相来回调用，任何一个系统故障了，你不降级，直接就全盘崩溃？那就太坑爹了吧。
+**Service degradation (fallback)**: This is a mandatory topic for complex distributed systems. Services call one another back and forth; if one downstream service goes down and you don't degrade gracefully, are you just going to let the whole system crash in a domino effect? That would be a disaster.
 
-**失败重试**，分布式系统中网络请求如此频繁，要是因为网络问题不小心失败了一次，是不是要重试？
+**Failure retries**: Network calls fly back and forth constantly in a distributed system. If a call fails once due to a transient network blip, shouldn't it retry?
 
-**超时重试**，跟上面一样，如果不小心网络慢一点，超时了，如何重试？
+**Timeout retries**: Same deal—if the network is momentarily sluggish and a request times out, how do you configure and handle retries?
 
-## 面试题剖析
+## Deep Dive
 
-### 服务治理
+### Service Governance
 
-#### 1. 调用链路自动生成
+#### 1. Automatic Call-Chain Generation
 
-一个大型的分布式系统，或者说是用现在流行的微服务架构来说吧，**分布式系统由大量的服务组成**。那么这些服务之间互相是如何调用的？调用链路是啥？说实话，几乎到后面没人搞的清楚了，因为服务实在太多了，可能几百个甚至几千个服务。
+In a large distributed system—or in modern microservices parlance, **a distributed system composed of a massive number of services**—how do these services call one another? What does the call graph look like? Honestly, after a while nobody can keep it all in their head, because there are simply too many services—hundreds or even thousands.
 
-那就需要基于 dubbo 做的分布式系统中，对各个服务之间的调用自动记录下来，然后自动将**各个服务之间的依赖关系和调用链路生成出来**，做成一张图，显示出来，大家才可以看到对吧。
+So in a Dubbo-based distributed system, you need to automatically log calls between services and automatically **generate the service dependency graph and call chains**, visualizing them as a diagram so engineers can actually see what's going on.
 
 ![dubbo-service-invoke-road](./images/dubbo-service-invoke-road.png)
 
-#### 2. 服务访问压力以及时长统计
+#### 2. Service Traffic & Latency Statistics
 
-需要自动统计**各个接口和服务之间的调用次数以及访问延时**，而且要分成两个级别。
+You need to automatically track **call volume and latency across interfaces and services**, at two levels:
 
--   一个级别是接口粒度，就是每个服务的每个接口每天被调用多少次，TP50/TP90/TP99，三个档次的请求延时分别是多少；
--   第二个级别是从源头入口开始，一个完整的请求链路经过几十个服务之后，完成一次请求，每天全链路走多少次，全链路请求延时的 TP50/TP90/TP99，分别是多少。
+-   **Interface level**: How many times each endpoint of each service is called per day, along with its TP50 / TP90 / TP99 latency percentiles.
+-   **End-to-end call-chain level**: Starting from the ingress gateway, a single request may traverse dozens of downstream services before completing. You need daily call volume and end-to-end TP50 / TP90 / TP99 latency across the entire chain.
 
-这些东西都搞定了之后，后面才可以来看当前系统的压力主要在哪里，如何来扩容和优化啊。
+Once you have those metrics in place, you can pinpoint exactly where system bottlenecks are and plan scaling and optimizations accordingly.
 
-#### 3. 其它
+#### 3. Other Governance Practices
 
--   服务分层（避免循环依赖）
--   调用链路失败监控和报警
--   服务鉴权
--   每个服务的可用性的监控（接口调用成功率？几个 9？99.99%，99.9%，99%）
+-   Service layering (to prevent circular dependencies)
+-   Call-chain failure monitoring and alerting
+-   Service authentication and authorization
+-   Per-service availability monitoring (API success rate—how many nines? 99.99%, 99.9%, 99%?)
 
-### 服务降级
+### Service Degradation (Fallback)
 
-比如说服务 A 调用服务 B，结果服务 B 挂掉了，服务 A 重试几次调用服务 B，还是不行，那么直接降级，走一个备用的逻辑，给用户返回响应。
+Suppose Service A calls Service B, and Service B crashes. Service A retries a few times and it still fails—so it degrades immediately, executes fallback logic, and returns a graceful response to the user.
 
-举个栗子，我们有接口 `HelloService` 。 `HelloServiceImpl` 有该接口的具体实现。
+For example, say we have an interface `HelloService` and its concrete implementation `HelloServiceImpl`:
 
 ```java
 public interface HelloService {
@@ -91,31 +91,31 @@ public class HelloServiceImpl implements HelloService {
 
 ```
 
-我们调用接口失败的时候，可以通过 `mock` 统一返回 null。
+When an RPC call fails, setting `mock="return null"` returns `null` uniformly.
 
-mock 的值也可以修改为 true，然后再跟接口同一个路径下实现一个 Mock 类，命名规则是 “接口名称+ `Mock` ” 后缀。然后在 Mock 类里实现自己的降级逻辑。
+You can also set `mock="true"` and implement a Mock class in the same package as the interface, following the naming convention `<InterfaceName>Mock`. Inside that Mock class, you put your custom fallback logic:
 
 ```java
 public class HelloServiceMock implements HelloService {
     public void sayHello() {
-        // 降级逻辑
+        // Fallback logic
     }
 }
 ```
 
-### 失败重试和超时重试
+### Failure Retries and Timeout Retries
 
-所谓失败重试，就是 consumer 调用 provider 要是失败了，比如抛异常了，此时应该是可以重试的，或者调用超时了也可以重试。配置如下：
+Failure retry means if a consumer's call to a provider fails—for example, throws an exception—or times out, the consumer can automatically retry. Here is how you configure it:
 
 ```xml
 <dubbo:reference id="xxxx" interface="xx" check="true" async="false" retries="3" timeout="2000"/>
 ```
 
-举个栗子。
+For example:
 
-某个服务的接口，要耗费 5s，你这边不能干等着，你这边配置了 timeout 之后，我等待 2s，还没返回，我直接就撤了，不能干等你。
+Suppose a downstream endpoint takes 5 seconds to respond. You can't just sit around waiting forever. With `timeout` configured to 2 seconds, if no response comes back within 2s, you bail out instead of hanging indefinitely.
 
-可以结合你们公司具体的场景来说说你是怎么设置这些参数的：
+In an interview, tie these settings back to concrete scenarios from your own company:
 
--   `timeout` ：一般设置为 `200ms` ，我们认为不能超过 `200ms` 还没返回。
--   `retries` ：设置 retries，一般是在读请求的时候，比如你要查询个数据，你可以设置个 retries，如果第一次没读到，报错，重试指定的次数，尝试再次读取。
+-   `timeout`: Typically set to something like `200ms` when your SLA dictates that calls shouldn't take longer than `200ms` to return.
+-   `retries`: Usually enabled for read requests—say you're querying data, and if the first attempt fails with an error, Dubbo retries up to the configured count to try reading again.

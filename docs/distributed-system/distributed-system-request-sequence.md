@@ -1,25 +1,25 @@
-# 分布式服务接口请求的顺序性如何保证？
+# How to Guarantee Request Ordering for Distributed Service APIs
 
-## 面试题
+## Interview Questions
 
-分布式服务接口请求的顺序性如何保证？
+How do you guarantee request ordering for distributed service APIs?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-其实分布式系统接口的调用顺序，也是个问题，一般来说是不用保证顺序的。但是**有时候**可能确实是需要**严格的顺序**保证。给大家举个例子，你服务 A 调用服务 B，先插入再删除。好，结果俩请求过去了，落在不同机器上，可能插入请求因为某些原因执行慢了一些，导致删除请求先执行了，此时因为没数据所以啥效果也没有；结果这个时候插入请求过来了，好，数据插入进去了，那就尴尬了。
+Request ordering across distributed service calls can be a real headache. Most of the time you don't need strict ordering—but **sometimes** you genuinely do need **strict sequential guarantees**. Here's an example: Service A calls Service B to insert a record and then delete it. Both requests go out and land on different machines. For whatever reason, the insert request runs a little slower, so the delete request executes first—doing nothing because the record isn't there yet. Then the insert request finally arrives and writes the record into the database. Awkward.
 
-本来应该是 “先插入 -> 再删除”，这条数据应该没了，结果现在 “先删除 -> 再插入”，数据还存在，最后你死都想不明白是怎么回事。
+The intended sequence was "insert first -> delete second" so the record shouldn't exist; instead it became "delete first -> insert second" and the record is still sitting there, leaving you scratching your head wondering how on earth that happened.
 
-所以这都是分布式系统一些很常见的问题。
+These are very classic distributed-system pitfalls.
 
-## 面试题剖析
+## Deep Dive
 
-首先，一般来说，个人建议是，你们从业务逻辑上设计的这个系统最好是不需要这种顺序性的保证，因为一旦引入顺序性保障，比如使用**分布式锁**，会**导致系统复杂度上升**，而且会带来**效率低下**，热点数据压力过大等问题。
+First, my general rule of thumb: **design your business logic so that it doesn't require strict cross-request ordering in the first place**. Once you introduce ordering guarantees—such as **distributed locks**—system complexity shoots up, and you run straight into **low throughput**, hot-key contention, and other nasty bottlenecks.
 
-下面我给个我们用过的方案吧，简单来说，首先你得用 Dubbo 的一致性 hash 负载均衡策略，将比如某一个订单 id 对应的请求都给分发到某个机器上去，接着就是在那个机器上，因为可能还是多线程并发执行的，你可能得立即将某个订单 id 对应的请求扔一个**内存队列**里去，强制排队，这样来确保他们的顺序性。
+That said, here's an approach we've used in practice. Briefly: first, use Dubbo's **Consistent Hash** load balancing strategy so all requests for a given `order_id` are routed to the exact same provider machine. Then, because that single machine still processes requests concurrently across multiple threads, immediately push requests for the same `order_id` into an **in-memory queue** so they are forcibly serialized and processed in order.
 
 ![distributed-system-request-sequence](./images/distributed-system-request-sequence.png)
 
-但是这样引发的后续问题就很多，比如说要是某个订单对应的请求特别多，造成某台机器成**热点**怎么办？解决这些问题又要开启后续一连串的复杂技术方案...... 曾经这类问题弄的我们头疼不已，所以，还是建议什么呢？
+However, this opens up a whole new can of worms: what if one particular order receives a ton of requests and turns that single machine into a **hotspot**? Solving those cascading issues drags you into an endless chain of complex workarounds... We've been burned by headaches like this before, so what's the real takeaway?
 
-最好是比如说刚才那种，一个订单的插入和删除操作，能不能合并成一个操作，就是一个删除，或者是其它什么，避免这种问题的产生。
+Whenever possible, eliminate the ordering dependency at the business/API level—for instance, in that insert-then-delete scenario, can the two operations be merged or redesigned into a single idempotent operation so the race condition never arises in the first place?

@@ -1,35 +1,35 @@
-# 基于本地缓存的 fallback 降级机制
+# Fallback Degradation Mechanism Based on Local Cache
 
-Hystrix 出现以下四种情况，都会去调用 fallback 降级机制：
+Hystrix triggers the fallback degradation mechanism whenever any of the following four situations occur:
 
--   断路器处于打开的状态。
--   资源池已满（线程池+队列 / 信号量）。
--   Hystrix 调用各种接口，或者访问外部依赖，比如 MySQL、Redis、Zookeeper、Kafka 等等，出现了任何异常的情况。
--   访问外部依赖的时候，访问时间过长，报了 TimeoutException 异常。
+- The circuit breaker is in the `OPEN` state.
+- The resource pool is full (thread pool + queue / semaphore).
+- Calling an API or accessing any external dependency—such as MySQL, Redis, ZooKeeper, Kafka, etc.—throws any exception.
+- Accessing an external dependency takes too long and throws a `TimeoutException`.
 
-## 两种最经典的降级机制
+## Two Classic Fallback Strategies
 
--   纯内存数据<br>
-    在降级逻辑中，你可以在内存中维护一个 ehcache，作为一个纯内存的基于 LRU 自动清理的缓存，让数据放在缓存内。如果说外部依赖有异常，fallback 这里直接尝试从 ehcache 中获取数据。
+- **In-Memory Data**<br>
+  Inside your fallback logic, you can maintain an Ehcache instance in memory as a pure in-memory, LRU-evicted cache holding recent data. If an external dependency fails, the fallback tries reading directly from Ehcache.
 
--   默认值<br>
-    fallback 降级逻辑中，也可以直接返回一个默认值。
+- **Default Value**<br>
+  Alternatively, the fallback logic can simply return a sensible default value.
 
-在 `HystrixCommand`，降级逻辑的书写，是通过实现 getFallback() 接口；而在 `HystrixObservableCommand` 中，则是实现 resumeWithFallback() 方法。
+In `HystrixCommand`, you implement fallback logic by overriding `getFallback()`; in `HystrixObservableCommand`, you override `resumeWithFallback()`.
 
-现在，我们用一个简单的栗子，来演示 fallback 降级是怎么做的。
+Let's walk through a simple example to see how fallback degradation works in practice.
 
-比如，有这么个**场景**。我们现在有个包含 brandId 的商品数据，假设正常的逻辑是这样：拿到一个商品数据，根据 brandId 去调用品牌服务的接口，获取品牌的最新名称 brandName。
+Suppose we have a **scenario** like this: we have product data containing a `brandId`. Normally, after fetching the product data, we call the Brand Service API with `brandId` to fetch the latest `brandName`.
 
-假如说，品牌服务接口挂掉了，那么我们可以尝试从本地内存中，获取一份稍过期的数据，先凑合着用。
+If the Brand Service API goes down, we can try grabbing slightly stale data from local JVM memory to get by in the meantime.
 
-## 步骤一：本地缓存获取数据
+## Step 1: Fetch Data from Local Cache
 
-本地获取品牌名称的代码大致如下。
+The code for fetching a brand name from local cache looks roughly like this:
 
 ```java
 /**
- * 品牌名称本地缓存
+ * Local cache for brand names
  *
  */
 public class BrandCache {
@@ -41,27 +41,27 @@ public class BrandCache {
     }
 
     /**
-     * brandId 获取 brandName
+     * Get brandName by brandId
      *
-     * @param brandId 品牌id
-     * @return 品牌名
+     * @param brandId brand ID
+     * @return brand name
      */
     public static String getBrandName(Long brandId) {
         return brandMap.get(brandId);
     }
 ```
 
-## 步骤二：实现 GetBrandNameCommand
+## Step 2: Implement GetBrandNameCommand
 
-在 GetBrandNameCommand 中，run() 方法的正常逻辑是去调用品牌服务的接口获取到品牌名称，如果调用失败，报错了，那么就会去调用 fallback 降级机制。
+In `GetBrandNameCommand`, the normal logic inside `run()` would call the Brand Service API to get the brand name; if the call fails and throws an error, Hystrix invokes the fallback mechanism.
 
-这里，我们直接**模拟接口调用报错**，给它抛出个异常。
+Here, let's **simulate an API failure** by throwing an exception directly.
 
-而在 getFallback() 方法中，就是我们的**降级逻辑**，我们直接从本地的缓存中，**获取到品牌名称**的数据。
+Inside `getFallback()`, we put our **degradation logic**: reading the **brand name** straight from our local cache.
 
 ```java
 /**
- * 获取品牌名称的command
+ * Command for fetching brand name
  *
  */
 public class GetBrandNameCommand extends HystrixCommand<String> {
@@ -72,17 +72,17 @@ public class GetBrandNameCommand extends HystrixCommand<String> {
         super(Setter.withGroupKey(HystrixCommandGroupKey.Factory.asKey("BrandService"))
                 .andCommandKey(HystrixCommandKey.Factory.asKey("GetBrandNameCommand"))
                 .andCommandPropertiesDefaults(HystrixCommandProperties.Setter()
-                        // 设置降级机制最大并发请求数
+                        // Set max concurrent requests allowed for fallback execution
                         .withFallbackIsolationSemaphoreMaxConcurrentRequests(15)));
         this.brandId = brandId;
     }
 
     @Override
     protected String run() throws Exception {
-        // 这里正常的逻辑应该是去调用一个品牌服务的接口获取名称
-        // 如果调用失败，报错了，那么就会去调用fallback降级机制
+        // Normal logic here would call the Brand Service API to fetch the name
+        // If that call fails with an error, Hystrix triggers fallback degradation
 
-        // 这里我们直接模拟调用报错，抛出异常
+        // Here we simulate a call failure by throwing an exception directly
         throw new Exception();
     }
 
@@ -93,11 +93,11 @@ public class GetBrandNameCommand extends HystrixCommand<String> {
 }
 ```
 
-`FallbackIsolationSemaphoreMaxConcurrentRequests` 用于设置 fallback 最大允许的并发请求量，默认值是 10，是通过 semaphore 信号量的机制去限流的。如果超出了这个最大值，那么直接 reject。
+`FallbackIsolationSemaphoreMaxConcurrentRequests` sets the maximum concurrency allowed for fallback execution. Its default value is 10, enforced via a semaphore rate limiter. If concurrent fallback calls exceed this limit, Hystrix rejects them directly.
 
-## 步骤三：CacheController 调用接口
+## Step 3: CacheController Calls the Command
 
-在 CacheController 中，我们通过 productInfo 获取 brandId，然后创建 GetBrandNameCommand 并执行，去尝试获取 brandName。这里执行会报错，因为我们在 run() 方法中直接抛出异常，Hystrix 就会去调用 getFallback() 方法走降级逻辑。
+In `CacheController`, we extract `brandId` from `productInfo`, create a `GetBrandNameCommand`, and execute it to fetch `brandName`. Because `run()` throws an exception directly, execution fails and Hystrix invokes `getFallback()` to execute the degradation logic.
 
 ```java
 @Controller
@@ -113,7 +113,7 @@ public class CacheController {
 
         HystrixCommand<String> getBrandNameCommand = new GetBrandNameCommand(brandId);
 
-        // 执行会抛异常报错，然后走降级
+        // Execution throws an exception and triggers fallback degradation
         String brandName = getBrandNameCommand.execute();
         productInfo.setBrandName(brandName);
 
@@ -123,4 +123,4 @@ public class CacheController {
 }
 ```
 
-关于降级逻辑的演示，基本上就结束了。
+And that wraps up our walkthrough of fallback degradation logic.

@@ -1,70 +1,70 @@
-# 缓存雪崩、穿透和击穿
+# Cache Avalanche, Cache Penetration, and Cache Breakdown
 
-## 面试题
+## Interview Questions
 
-了解什么是 Redis 的雪崩、穿透和击穿？Redis 崩溃之后会怎么样？系统该如何应对这种情况？如何处理 Redis 的穿透？
+What do you know about Redis cache avalanche, cache penetration, and cache breakdown? What happens after Redis crashes? How should a system handle this? How do you deal with Redis cache penetration?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-其实这是问到缓存必问的，因为缓存雪崩和穿透，是缓存最大的两个问题，要么不出现，一旦出现就是致命性的问题，所以面试官一定会问你。
+Honestly, this is a guaranteed question whenever caching comes up—because cache avalanche and cache penetration are the two biggest caching hazards. Either they never happen, or when they do, they're catastrophic. So the interviewer is definitely going to ask you about them.
 
-## 面试题剖析
+## Deep Dive
 
-### 缓存雪崩(Cache Avalanche)
+### Cache Avalanche
 
-对于系统 A，假设每天高峰期每秒 5000 个请求，本来缓存在高峰期可以扛住每秒 4000 个请求，但是缓存机器意外发生了全盘宕机。缓存挂了，此时 1 秒 5000 个请求全部落数据库，数据库必然扛不住，它会报一下警，然后就挂了。此时，如果没有采用什么特别的方案来处理这个故障，DBA 很着急，重启数据库，但是数据库立马又被新的流量给打死了。
+Suppose System A gets 5,000 requests per second at peak every day. Normally, the cache absorbs 4,000 requests per second during peak—but then the cache cluster suffers a total crash. With the cache dead, all 5,000 requests per second slam straight into the database. The database obviously can't survive that: it fires off a few alerts and keels over. At that moment, if you don't have special measures in place, the panicked DBA restarts the database—only for the incoming traffic to immediately kill it again.
 
-这就是缓存雪崩。
+That is a **cache avalanche**.
 
 ![redis-caching-avalanche](./images/redis-caching-avalanche.png)
 
-大约在 3 年前，国内比较知名的一个互联网公司，曾因为缓存事故，导致雪崩，后台系统全部崩溃，事故从当天下午持续到晚上凌晨 3~4 点，公司损失了几千万。
+About three years ago, a well-known Chinese internet company suffered a caching incident that triggered a cache avalanche, bringing down all backend systems. The outage lasted from the afternoon until 3 or 4 AM the next morning and cost the company tens of millions of RMB.
 
-缓存雪崩的事前事中事后的解决方案如下：
+Here is the before/during/after playbook for handling a cache avalanche:
 
--   事前：Redis 高可用，主从+哨兵，Redis cluster，避免全盘崩溃。
--   事中：本地 ehcache 缓存 + hystrix 限流&降级，避免 MySQL 被打死。
--   事后：Redis 持久化，一旦重启，自动从磁盘上加载数据，快速恢复缓存数据。
+-   **Before**: Redis high availability—master-slave + Sentinel, or Redis Cluster—to avoid total cache collapse.
+-   **During**: Local `Ehcache` caching + `Hystrix` rate limiting & service degradation, to keep MySQL from getting killed.
+-   **After**: Redis persistence, so once Redis restarts, it automatically loads data from disk and rapidly warms the cache back up.
 
 ![redis-caching-avalanche-solution](./images/redis-caching-avalanche-solution.png)
 
-用户发送一个请求，系统 A 收到请求后，先查本地 ehcache 缓存，如果没查到再查 Redis。如果 ehcache 和 Redis 都没有，再查数据库，将数据库中的结果，写入 ehcache 和 Redis 中。
+When a user sends a request, System A first checks local `Ehcache`; if it misses there, it checks Redis. If neither `Ehcache` nor Redis has it, it queries the database and writes the result into both `Ehcache` and Redis.
 
-限流组件，可以设置每秒的请求，有多少能通过组件，剩余的未通过的请求，怎么办？**走降级**！可以返回一些默认的值，或者友情提示，或者空值。
+With the rate-limiting component, you configure how many requests per second are allowed through. What about the excess requests that get rejected? **Fallback (service degradation)!** You can return a default value, a friendly message, or a null/empty result.
 
-好处：
+Benefits:
 
--   数据库绝对不会死，限流组件确保了每秒只有多少个请求能通过。
--   只要数据库不死，就是说，对用户来说，2/5 的请求都是可以被处理的。
--   只要有 2/5 的请求可以被处理，就意味着你的系统没死，对用户来说，可能就是点击几次刷不出来页面，但是多点几次，就可以刷出来了。
+-   The database will never die, because the rate limiter guarantees only a bounded number of requests per second pass through.
+-   As long as the database stays alive, say 2/5 of user requests can still be served normally.
+-   As long as 2/5 of requests succeed, your system isn't dead—to the user, maybe clicking refresh fails a couple of times, but after a couple more clicks the page loads.
 
-### 缓存穿透(Cache Penetration)
+### Cache Penetration
 
-对于系统 A，假设一秒 5000 个请求，结果其中 4000 个请求是黑客发出的恶意攻击。
+Suppose System A receives 5,000 requests per second, and 4,000 of them are malicious attack traffic from hackers.
 
-黑客发出的那 4000 个攻击，缓存中查不到，每次你去数据库里查，也查不到。
+For those 4,000 malicious requests, nothing exists in the cache—and every time you query the database, nothing exists there either.
 
-举个栗子。数据库 id 是从 1 开始的，结果黑客发过来的请求 id 全部都是负数。这样的话，缓存中不会有，请求每次都“**视缓存于无物**”，直接查询数据库。这种恶意攻击场景的缓存穿透就会直接把数据库给打死。
+For example, suppose database IDs start at 1, and a hacker sends requests where all the IDs are negative numbers. They won't be in the cache, so every request **treats the cache as invisible** and goes straight to the database. This kind of malicious cache-penetration attack will kill your database outright.
 
 ![redis-caching-penetration](./images/redis-caching-penetration.png)
 
-解决方式很简单，每次系统 A 从数据库中只要没查到，就写一个空值到缓存里去，比如 `set -999 UNKNOWN` 。然后设置一个过期时间，这样的话，下次有相同的 key 来访问的时候，在缓存失效之前，都可以直接从缓存中取数据。
+The fix is simple: whenever System A queries the database and finds nothing, write an empty placeholder value into the cache—like `set -999 UNKNOWN`—and give it a short TTL. That way, the next time the same key comes in before the cache entry expires, it gets served straight from the cache.
 
-当然，如果黑客如果每次使用不同的负数 id 来攻击，写空值的方法可能就不奏效了。更为经常的做法是在缓存之前增加布隆过滤器，将数据库中所有可能的数据哈希映射到布隆过滤器中。然后对每个请求进行如下判断：
+Of course, if the hacker uses a *different* negative ID on every single request, caching empty values won't help much. A more common approach is placing a **Bloom filter** in front of the cache, hashing and mapping all valid keys from the database into the Bloom filter. Then each incoming request is checked like this:
 
--   请求数据的 key 不存在于布隆过滤器中，可以确定数据就一定不会存在于数据库中，系统可以立即返回不存在。
--   请求数据的 key 存在于布隆过滤器中，则继续再向缓存中查询。
+-   If the requested key does not exist in the Bloom filter, you know for a fact it cannot exist in the database, so the system can immediately return "not found."
+-   If the requested key exists in the Bloom filter, proceed to query the cache as normal.
 
-使用布隆过滤器能够对访问的请求起到了一定的初筛作用，避免了因数据不存在引起的查询压力。
+Using a Bloom filter acts as an effective first-pass gatekeeper on incoming requests, preventing query overload caused by non-existent data.
 
 ![redis-caching-avoid-penetration](./images/redis-caching-avoid-penetration.png)
 
-### 缓存击穿(Hotspot Invalid)
+### Cache Breakdown (Hotspot Invalid)
 
-缓存击穿，就是说某个 key 非常热点，访问非常频繁，处于集中式高并发访问的情况，当这个 key 在失效的瞬间，大量的请求就击穿了缓存，直接请求数据库，就像是在一道屏障上凿开了一个洞。
+Cache breakdown happens when a particular key is extremely hot—receiving massive, concentrated concurrent traffic—and the instant that key expires, a flood of requests punches straight through the cache into the database, just like punching a hole in a barrier wall.
 
-不同场景下的解决方式可如下：
+Depending on the scenario, here are the ways to handle it:
 
--   若缓存的数据是基本不会发生更新的，则可尝试将该热点数据设置为永不过期。
--   若缓存的数据更新不频繁，且缓存刷新的整个流程耗时较少的情况下，则可以采用基于 Redis、zookeeper 等分布式中间件的分布式互斥锁，或者本地互斥锁以保证仅少量的请求能请求数据库并重新构建缓存，其余线程则在锁释放后能访问到新缓存。
--   若缓存的数据更新频繁或者在缓存刷新的流程耗时较长的情况下，可以利用定时线程在缓存过期前主动地重新构建缓存或者延后缓存的过期时间，以保证所有的请求能一直访问到对应的缓存。
+-   If the cached data essentially never updates, you can configure that hot key to never expire.
+-   If the cached data updates infrequently and the entire cache-refresh flow is fast, you can use a distributed mutex lock (built on Redis, ZooKeeper, etc.) or a local mutex lock so only a tiny number of threads query the database and rebuild the cache, while all other threads read the fresh cache once the lock is released.
+-   If the cached data updates frequently or rebuilding the cache takes a long time, you can use a background scheduled thread to proactively rebuild the cache or extend its TTL before it expires, ensuring all requests can always hit the cached entry.

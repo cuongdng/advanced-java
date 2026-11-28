@@ -1,74 +1,74 @@
-# 动态扩缩容方案
+# Dynamic Scaling Plan for Sharded Databases and Tables
 
-## 面试题
+## Interview Question
 
-如何设计可以动态扩容缩容的分库分表方案？
+How do you design a database and table sharding architecture that supports dynamic scaling out (and scaling in)?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-对于分库分表来说，主要是面对以下问题：
+When it comes to database and table sharding, here is the typical lifecycle you have to deal with:
 
--   选择一个数据库中间件，调研、学习、测试；
--   设计你的分库分表的一个方案，你要分成多少个库，每个库分成多少个表，比如 3 个库，每个库 4 个表；
--   基于选择好的数据库中间件，以及在测试环境建立好的分库分表的环境，然后测试一下能否正常进行分库分表的读写；
--   完成单库单表到分库分表的**迁移**，双写方案；
--   线上系统开始基于分库分表对外提供服务；
--   扩容了，扩容成 6 个库，每个库需要 12 个表，你怎么来增加更多库和表呢？
+-   Pick a database middleware, research it, learn it, and test it;
+-   Design your sharding scheme—how many databases and how many tables per database, e.g., 3 databases with 4 tables each;
+-   Build a sharded environment in staging with the chosen middleware and verify that sharded reads and writes work properly;
+-   Execute the **migration** from a single database/table to the sharded setup using the dual-write approach;
+-   Serve production traffic directly from the sharded databases and tables;
+-   Time to scale out! Now you need to grow to 6 databases with 12 tables each—how do you add more databases and tables?
 
-这个是你必须面对的一个事儿，就是你已经弄好分库分表方案了，然后一堆库和表都建好了，基于分库分表中间件的代码开发啥的都好了，测试都 ok 了，数据能均匀分布到各个库和各个表里去，而且接着你还通过双写的方案咔嚓一下上了系统，已经直接基于分库分表方案在搞了。
+This is something you're guaranteed to run into. You've already designed your sharding scheme, created all the databases and tables, written the middleware-based application code, verified in testing that data distributes evenly across all shards, and even switched over in production via dual-write so your system is live on sharded DBs.
 
-那么现在问题来了，你现在这些库和表又支撑不住了，要继续扩容咋办？这个可能就是说你的每个库的容量又快满了，或者是你的表数据量又太大了，也可能是你每个库的写并发太高了，你得继续扩容。
+Now here comes the real problem: your current databases and tables can't keep up anymore, and you have to scale out again. Maybe disk capacity on each DB is nearly full, maybe table row counts are getting too huge again, or maybe write concurrency per database is too high. Either way, you have to scale further.
 
-这都是玩儿分库分表线上必须经历的事儿。
+Every team running sharded databases in production hits this sooner or later.
 
-## 面试题剖析
+## Deep Dive
 
-### 停机扩容（不推荐）
+### Downtime Resharding (Not Recommended)
 
-这个方案就跟停机迁移一样，步骤几乎一致，唯一的一点就是那个导数的工具，是把现有库表的数据抽出来慢慢倒入到新的库和表里去。但是最好别这么玩儿，有点不太靠谱，因为既然**分库分表**就说明数据量实在是太大了，可能多达几亿条，甚至几十亿，你这么玩儿，可能会出问题。
+This works basically the same way as a downtime migration: take the system down, run a tool that extracts all existing rows from the current sharded databases/tables, and slowly imports them into the newly sized set of databases and tables. Please don't do this if you can avoid it—it's really risky. The whole reason you **sharded** in the first place is that your data volume is massive, possibly hundreds of millions or even billions of rows. Doing an offline dump-and-load at that scale is asking for trouble.
 
-从单库单表迁移到分库分表的时候，数据量并不是很大，单表最大也就两三千万。那么你写个工具，多弄几台机器并行跑，1 小时数据就导完了。这没有问题。
+Back when you migrated from a single database/table to sharded DBs, the data volume wasn't *that* huge—maybe 20–30 million rows in one table at most. You could spin up a script across multiple machines in parallel and finish copying in an hour. Totally manageable.
 
-如果 3 个库 + 12 个表，跑了一段时间了，数据量都 1~2 亿了。光是导 2 亿数据，都要导个几个小时，6 点，刚刚导完数据，还要搞后续的修改配置，重启系统，测试验证，10 点才可以搞完。所以不能这么搞。
+But once you've been running 3 databases and 12 tables for a while, your data has probably grown to 100–200 million rows. Just migrating 200 million rows takes hours. By 6:00 AM you've barely finished copying the data, and you still have to update configs, restart services, and run verification—you wouldn't finish until 10:00 AM. Clearly a non-starter.
 
-### 优化后的方案
+### The Optimized Solution
 
-一开始上来就是 32 个库，每个库 32 个表，那么总共是 1024 张表。
+Right from the start, create **32 databases with 32 tables each**, for a total of **1,024 tables**.
 
-我可以告诉各位同学，这个分法，第一，基本上国内的互联网肯定都是够用了，第二，无论是并发支撑还是数据量支撑都没问题。
+Let me tell you, guys: with this layout, first, it's more than enough for almost any internet company out there, and second, it handles both massive concurrency and massive data volume effortlessly.
 
-每个库正常承载的写入并发量是 1000，那么 32 个库就可以承载 $32 \times 1000 = 32000$ 的写并发，如果每个库承载 1500 的写并发，总共就是 $32 \times 1500 = 48000$ 的写并发，接近 5 万每秒的写入并发，前面再加一个 MQ，削峰，每秒写入 MQ 8 万条数据，每秒消费 5 万条数据。
+If one database comfortably handles 1,000 concurrent writes, then 32 databases can handle $32 \times 1,000 = 32,000$ concurrent writes; at 1,500 concurrent writes per database, that's $32 \times 1,500 = 48,000$—nearly 50,000 writes per second! Put an MQ in front for peak shaving, and you can ingest 80,000 messages per second into the MQ while consumers write to the databases at 50,000/sec.
 
-有些除非是国内排名非常靠前的这些公司，他们的最核心的系统的数据库，可能会出现几百台数据库的这么一个规模，128 个库，256 个库，512 个库。
+Unless you're talking about the absolute top-tier tech giants whose core systems run hundreds of database instances—128, 256, or 512 databases—you rarely need anything larger.
 
-1024 张表，假设每个表放 500 万数据，在 MySQL 里可以放 50 亿条数据。
+And with 1,024 tables, if each table holds 5 million rows, MySQL can comfortably store **5 billion rows**.
 
-每秒 5 万的写并发，总共 50 亿条数据，对于国内大部分的互联网公司来说，其实一般来说都够了。
+50,000 writes per second and 5 billion total rows—for the vast majority of internet companies, that's plenty.
 
-谈分库分表的扩容，**第一次分库分表，就一次性给他分个够**，32 个库，1024 张表，可能对大部分的中小型互联网公司来说，已经可以支撑好几年了。
+So when people talk about scaling sharded databases, the best trick is to **shard big enough on day one**. Starting with 32 databases and 1,024 tables will easily carry most small-to-medium internet companies for years.
 
-一个实践是利用 $32 \times 32$ 来分库分表，即分为 32 个库，每个库里一个表分为 32 张表。一共就是 1024 张表。根据某个 id 先根据 32 取模路由到库，再根据 32 取模路由到库里的表。
+A common practice is the $32 \times 32$ sharding layout: 32 databases, each containing 32 shards of a table, totaling 1,024 tables. Given an ID, you first take `id % 32` to route to the database, and then `(id / 32) % 32` to route to the table inside that database.
 
-| orderId | id % 32 (库) | id / 32 % 32 (表) |
-| ------- | ------------ | ----------------- |
-| 259     | 3            | 8                 |
-| 1189    | 5            | 5                 |
-| 352     | 0            | 11                |
-| 4593    | 17           | 15                |
+| orderId | id % 32 (Database) | id / 32 % 32 (Table) |
+| --- | --- | --- |
+| 259 | 3 | 8 |
+| 1189 | 5 | 5 |
+| 352 | 0 | 11 |
+| 4593 | 17 | 15 |
 
-刚开始的时候，这个库可能就是逻辑库，建在一个数据库上的，就是一个 MySQL 服务器可能建了 n 个库，比如 32 个库。后面如果要拆分，就是不断在库和 MySQL 服务器之间做迁移就可以了。然后系统配合改一下配置即可。
+At the very beginning, those 32 databases can just be *logical databases* hosted on a smaller number of physical MySQL servers—even a single MySQL server hosting N logical databases (e.g., all 32). Later, when you need to scale out, you simply migrate whole databases between physical MySQL servers and update your application's datasource configuration!
 
-比如说最多可以扩展到 32 个数据库服务器，每个数据库服务器是一个库。如果还是不够？最多可以扩展到 1024 个数据库服务器，每个数据库服务器上面一个库一个表，那么最多是 1024 个表。
+For instance, you can scale out to 32 physical database servers, with 1 logical database per server. Still not enough? You can scale all the way up to 1,024 physical database servers, with 1 database and 1 table on each server—up to 1,024 servers total.
 
-这么搞，是不用自己写代码做数据迁移的，都交给 DBA 来搞好了，但是 DBA 确实是需要做一些库表迁移的工作，但是总比你自己写代码，然后抽数据导数据来的效率高得多吧。
+With this design, you don't have to write any custom data-migration code at all—hand it off to your DBAs! Sure, the DBAs have to migrate database instances across servers, but they have mature tooling for database-level migration, which is orders of magnitude faster and safer than writing application scripts to extract, re-hash, and re-insert rows.
 
-哪怕是要减少库的数量，也很简单，其实说白了就是按倍数缩容就可以了，然后修改一下路由规则。
+Even if you ever need to scale *in* (reduce the number of servers), it's dead simple: consolidate databases in powers of two and update the connection routing config.
 
-这里对步骤做一个总结：
+To summarize the whole workflow:
 
-1. 设定好几台数据库服务器，每台服务器上几个库，每个库多少个表，推荐是 $32 库 \times 32 表$，对于大部分公司来说，可能几年都够了。
-2. 路由的规则，orderId 模 32 = 库，orderId / 32 模 32 = 表
-3. 扩容的时候，申请增加更多的数据库服务器，装好 MySQL，呈倍数扩容，4 台服务器，扩到 8 台服务器，再到 16 台服务器。
-4. 由 DBA 负责将原先数据库服务器的库，迁移到新的数据库服务器上去，库迁移是有一些便捷的工具的。
-5. 我们这边就是修改一下配置，调整迁移的库所在数据库服务器的地址。
-6. 重新发布系统，上线，原先的路由规则变都不用变，直接可以基于 n 倍的数据库服务器的资源，继续进行线上系统的提供服务。
+1. Decide your physical database servers, how many logical databases live on each server, and how many tables per database—$32 \text{ databases} \times 32 \text{ tables}$ is recommended and will last most companies for years.
+2. Define the routing rule: `orderId % 32` determines the database, and `(orderId / 32) % 32` determines the table.
+3. When scaling out, provision more physical servers, install MySQL, and scale in multiples—from 4 servers to 8 servers, then to 16 servers.
+4. Have the DBAs migrate half of the logical databases from existing physical servers onto the new physical servers using standard DB migration tools.
+5. On the application side, simply update the configuration with the new server addresses for the migrated logical databases.
+6. Redeploy the app. Without changing a single line of your sharding/routing rules, your live system immediately runs on $N\times$ the database hardware resources!

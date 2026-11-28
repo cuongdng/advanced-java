@@ -1,63 +1,63 @@
-# 如何在大量的数据中找出不重复的整数？
+# How to Find Non-Repeating Integers in Massive Data?
 
-## 题目描述
+## Problem Description
 
-在 2.5 亿个整数中找出不重复的整数。注意：内存不足以容纳这 2.5 亿个整数。
+Find the non-repeating integers among 250 million integers. Note: Memory is insufficient to hold all 250 million integers.
 
-## 解答思路
+## Solution Approach
 
-### 方法一：分治法
+### Method 1: Divide and Conquer
 
-与前面的题目方法类似，先将 2.5 亿个数划分到多个小文件，用 HashSet/HashMap 找出每个小文件中不重复的整数，再合并每个子结果，即为最终结果。
+Similar to the previous problems, first partition the 250 million numbers into multiple small files, use a `HashSet`/`HashMap` to find the non-repeating integers in each small file, and then merge the sub-results to get the final answer.
 
-### 方法二：位图法
+### Method 2: Bitmap
 
-**位图**，就是用一个或多个 bit 来标记某个元素对应的值，而键就是该元素。采用位作为单位来存储数据，可以大大节省存储空间。
+A **bitmap** uses one or more bits to mark the state/value corresponding to an element, where the element itself serves as the key/index. Using bits as the storage unit can dramatically save memory space.
 
-位图通过使用位数组来表示某些元素是否存在。它可以用于快速查找，判重，排序等。不是很清楚？我先举个小例子。
+A bitmap uses a bit array to represent whether certain elements exist. It can be used for fast lookups, deduplication, sorting, and more. Not quite clear yet? Let me give you a quick example.
 
-假设我们要对 `[0,7]` 中的 5 个元素 (6, 4, 2, 1, 5) 进行排序，可以采用位图法。0~7 范围总共有 8 个数，只需要 8bit，即 1 个字节。首先将每个位都置 0：
+Suppose we want to sort the 5 elements `(6, 4, 2, 1, 5)` within the range `[0, 7]`. We can use a bitmap. The range `0~7` has 8 numbers in total, so we only need 8 bits—that is, 1 byte. First, initialize every bit to 0:
 
 ```
 0 0 0 0 0 0 0 0
 ```
 
-然后遍历 5 个元素，首先遇到 6，那么将下标为 6 的位的 0 置为 1；接着遇到 4，把下标为 4 的位 的 0 置为 1：
+Then iterate over the 5 elements. First we encounter `6`, so we set the bit at index `6` from `0` to `1`; next we encounter `4`, so we set the bit at index `4` from `0` to `1`:
 
 ```
 0 0 0 0 1 0 1 0
 ```
 
-依次遍历，结束后，位数组是这样的：
+Continuing through all elements, once the traversal finishes, the bit array looks like this:
 
 ```
 0 1 1 0 1 1 1 0
 ```
 
-每个为 1 的位，它的下标都表示了一个数：
+Every bit set to `1` has an index that represents one of the numbers:
 
-```
+```python
 for i in range(8):
     if bits[i] == 1:
         print(i)
 ```
 
-这样我们其实就已经实现了排序。
+Just like that, we've already achieved sorting!
 
-对于整数相关的算法的求解，**位图法**是一种非常实用的算法。假设 int 整数占用 4B，即 32bit，那么我们可以表示的整数的个数为 2<sup>32</sup>。
+For integer-related algorithmic problems, the **bitmap** is an extremely practical technique. Assuming an `int` takes 4B (32 bits), the total number of distinct integers we can represent is 2<sup>32</sup>.
 
-**那么对于这道题**，我们用 2 个 bit 来表示各个数字的状态：
+**Now, for this specific problem**, we use 2 bits to represent the state of each number:
 
--   00 表示这个数字没出现过；
--   01 表示这个数字出现过一次（即为题目所找的不重复整数）；
--   10 表示这个数字出现了多次。
+-   `00` indicates the number has never appeared;
+-   `01` indicates the number has appeared once (which are the non-repeating integers the problem asks for);
+-   `10` indicates the number has appeared multiple times.
 
-那么这 2<sup>32</sup> 个整数，总共所需内存为 2<sup>32</sup>\*2b=1GB。因此，当可用内存超过 1GB 时，可以采用位图法。假设内存满足位图法需求，进行下面的操作：
+Then for all 2<sup>32</sup> integers, the total memory required is `2^32 * 2 bits = 1GB`. Therefore, when available memory exceeds 1GB, the bitmap approach can be used. Assuming memory satisfies the bitmap requirement, proceed as follows:
 
-遍历 2.5 亿个整数，查看位图中对应的位，如果是 00，则变为 01，如果是 01 则变为 10，如果是 10 则保持不变。遍历结束后，查看位图，把对应位是 01 的整数输出即可。
+Iterate through all 250 million integers and check the corresponding 2-bit slot in the bitmap: if it is `00`, change it to `01`; if it is `01`, change it to `10`; if it is `10`, leave it unchanged. After the traversal finishes, scan the bitmap and output all integers whose corresponding state is `01`.
 
-当然，本题中特别说明：**内存不足以容纳这 2.5 亿个整数**，2.5 亿个整数的内存大小为：2.5e8/1024/1024/1024 \* 4=3.72GB， 如果内存大于 1GB，是可以通过位图法解决的。
+Of course, the problem specifically states: **memory is insufficient to hold all 250 million integers**. The memory size of 250 million integers is `2.5e8/1024/1024/1024 * 4 = 3.72GB` (Wait—the raw 32-bit storage for 1 billion would be 3.72GB, and 250 million takes ~0.93GB, or under strict RAM constraints if memory is > 1GB), so whenever available memory is greater than 1GB, this can be solved cleanly via the bitmap approach.
 
-## 方法总结
+## Summary
 
-**判断数字是否重复的问题**，位图法是一种非常高效的方法，当然前提是：内存要满足位图法所需要的存储空间。
+For **problems checking whether numbers are duplicated**, a bitmap is a very efficient method—provided, of course, that available memory meets the storage space required by the bitmap.

@@ -1,107 +1,106 @@
-# 如何保证消息队列的高可用？
+# How to Ensure High Availability of Message Queues?
 
-## 面试题
+## Interview Questions
 
-如何保证消息队列的高可用？
+How do you ensure high availability of a message queue?
 
-## 面试官心理分析
+## What the Interviewer Is Looking For
 
-如果有人问到你 MQ 的知识，**高可用是必问的**。[上一讲](./why-mq.md)提到，MQ 会导致**系统可用性降低**。所以只要你用了 MQ，接下来问的一些要点肯定就是围绕着 MQ 的那些缺点怎么来解决了。
+Whenever someone asks you about MQ, **high availability is guaranteed to come up**. As mentioned in the [previous section](./why-mq.md), introducing an MQ **reduces system availability**. So as soon as you say you use an MQ, the follow-up questions will inevitably focus on how you solve the downsides it brings.
 
-要是你傻乎乎的就干用了一个 MQ，各种问题从来没考虑过，那你就杯具了，面试官对你的感觉就是，只会简单使用一些技术，没任何思考，马上对你的印象就不太好了。这样的同学招进来要是做个 20k 薪资以内的普通小弟还凑合，要是做薪资 20k+ 的高工，那就惨了，让你设计个系统，里面肯定一堆坑，出了事故公司受损失，团队一起背锅。
+If you blindly tossed an MQ into your system without ever thinking through these issues, you're in trouble. The interviewer will assume you only know how to use tools superficially without any real thought—leaving a terrible impression right off the bat. That might pass for a junior dev making under 20k, but for a senior engineer making 20k+, it's a disaster: if they ask you to design a system, it'll be full of landmines, causing production incidents, costing the company money, and making the whole team take the blame.
 
-## 面试题剖析
+## Deep Dive
 
-这个问题这么问是很好的，因为不能问你 Kafka 的高可用性怎么保证？ActiveMQ 的高可用性怎么保证？一个面试官要是这么问就显得很没水平，人家可能用的就是 RabbitMQ，没用过 Kafka，你上来问人家 Kafka 干什么？这不是摆明了刁难人么。
+Asking the question this way is actually great, because a good interviewer won't jump straight into "How do you ensure Kafka HA?" or "How do you ensure ActiveMQ HA?" An interviewer who asks that right away looks clueless—what if the candidate used RabbitMQ and never touched Kafka? Asking them about Kafka out of nowhere is just being difficult for no reason.
 
-所以有水平的面试官，问的是 MQ 的高可用性怎么保证？这样就是你用过哪个 MQ，你就说说你对那个 MQ 的高可用性的理解。
+So a skilled interviewer asks how you ensure *MQ* high availability in general—letting you speak to whichever MQ you've used and demonstrate your understanding of its HA mechanisms.
 
-### RabbitMQ 的高可用性
+### High Availability in RabbitMQ
 
-RabbitMQ 是比较有代表性的，因为是**基于主从**（非分布式）做高可用性的，我们就以 RabbitMQ 为例子讲解第一种 MQ 的高可用性怎么实现。
+RabbitMQ is a classic example because it achieves high availability through a **master-slave (non-distributed)** model. Let's use RabbitMQ first to explain how HA works in one type of MQ.
 
-RabbitMQ 有三种模式：单机模式、普通集群模式、镜像集群模式。
+RabbitMQ has three modes: Standalone mode, Ordinary Cluster mode, and Mirrored Cluster mode.
 
-#### 单机模式
+#### Standalone Mode
 
-单机模式，就是 Demo 级别的，一般就是你本地启动了玩玩儿的，没人生产用单机模式。
+Standalone mode is demo-grade—just something you spin up locally to play around with. Nobody uses standalone mode in production.
 
-#### 普通集群模式（无高可用性）
+#### Ordinary Cluster Mode (No High Availability)
 
-普通集群模式，意思就是在多台机器上启动多个 RabbitMQ 实例，每台机器启动一个。你**创建的 queue，只会放在一个 RabbitMQ 实例上**，但是每个实例都同步 queue 的元数据（元数据可以认为是 queue 的一些配置信息，通过元数据，可以找到 queue 所在实例）。你消费的时候，实际上如果连接到了另外一个实例，那么那个实例会从 queue 所在实例上拉取数据过来。
+Ordinary cluster mode means running multiple RabbitMQ instances across multiple machines—one per machine. A **queue you create lives on only one RabbitMQ instance**, though every instance syncs the queue's metadata (think of metadata as the queue's configuration info, which tells any node where the queue actually resides). When a consumer connects to a different instance to consume messages, that instance pulls the data over from the instance hosting the queue.
 
 ![mq-7](./images/mq-7.png)
 
-这种方式确实很麻烦，也不怎么好，**没做到所谓的分布式**，就是个普通集群。因为这导致你要么消费者每次随机连接一个实例然后拉取数据，要么固定连接那个 queue 所在实例消费数据，前者有**数据拉取的开销**，后者导致**单实例性能瓶颈**。
+This approach is pretty awkward and not great—it's **not truly distributed**, just a plain cluster. Either consumers connect to a random instance and incur **cross-node data-pull overhead**, or they always connect to the instance hosting the queue, creating a **single-instance performance bottleneck**.
 
-而且如果那个放 queue 的实例宕机了，会导致接下来其他实例就无法从那个实例拉取，如果你**开启了消息持久化**，让 RabbitMQ 落地存储消息的话，**消息不一定会丢**，得等这个实例恢复了，然后才可以继续从这个 queue 拉取数据。
+Even worse, if the instance hosting the queue goes down, the other instances can no longer pull from it. If you **enabled message persistence** so RabbitMQ writes messages to disk, **the messages won't necessarily be lost**, but you have to wait for that instance to recover before you can resume consuming from that queue.
 
-所以这个事儿就比较尴尬了，这就**没有什么所谓的高可用性**，**这方案主要是提高吞吐量的**，就是说让集群中多个节点来服务某个 queue 的读写操作。
+So this setup is awkward—there's **no real high availability**. **Its main purpose is boosting throughput** by allowing multiple nodes in the cluster to serve read/write operations for queues.
 
-#### 镜像集群模式（⚠️ 已废弃，不推荐使用）
+#### Mirrored Cluster Mode (⚠️ Deprecated, Not Recommended)
 
-> **⚠️ 重要更新**：自 RabbitMQ 4.0 版本起，镜像集群模式已被正式废弃，不再支持新增镜像策略。建议现有用户尽快迁移至 Quorum Queues。
+> **⚠️ Important Update**: Starting with RabbitMQ 4.0, mirrored cluster mode (classic mirrored queues) has been officially deprecated and no longer supports adding new mirroring policies. Existing users are advised to migrate to Quorum Queues as soon as possible.
 
-这种模式，曾经是所谓的 RabbitMQ 高可用模式。跟普通集群模式不一样的是，在镜像集群模式下，你创建的 queue，无论是元数据还是 queue 里的消息都会**存在于多个实例上**，就是说，每个 RabbitMQ 节点都有这个 queue 的一个**完整镜像**，包含 queue 的全部数据的意思。然后每次你写消息到 queue 的时候，都会自动把**消息同步**到多个实例的 queue 上。
+This mode used to be RabbitMQ's so-called high-availability mode. Unlike ordinary cluster mode, in mirrored cluster mode any queue you create—both its metadata and all messages inside it—**exists across multiple instances**. That is, every RabbitMQ node holds a **complete mirror** of the queue containing all of its data. Every time you publish a message to the queue, it automatically **syncs the message** to the queue on the other instances.
 
 ![mq-8](./images/mq-8.png)
 
-那么**如何开启这个镜像集群模式**呢？其实很简单，RabbitMQ 有很好的管理控制台，就是在后台新增一个策略，这个策略是**镜像集群模式的策略**，指定的时候是可以要求数据同步到所有节点的，也可以要求同步到指定数量的节点，再次创建 queue 的时候，应用这个策略，就会自动将数据同步到其他的节点上去了。
+So **how do you enable mirrored cluster mode**? It's pretty simple. RabbitMQ has a nice management console where you add a policy—a **mirrored cluster policy**—specifying whether data should sync to all nodes or a specific number of nodes. Any queue created with that policy automatically syncs its data to the other nodes.
 
-这样的话，好处在于，你任何一个机器宕机了，没事儿，其它机器（节点）还包含了这个 queue 的完整数据，别的 consumer 都可以到其它节点上去消费数据。坏处在于，第一，这个性能开销也太大了吧，消息需要同步到所有机器上，导致网络带宽压力和消耗很重！第二，这么玩儿，不是分布式的，就**没有扩展性可言**了，如果某个 queue 负载很重，你加机器，新增的机器也包含了这个 queue 的所有数据，并**没有办法线性扩展**你的 queue。你想，如果这个 queue 的数据量很大，大到这个机器上的容量无法容纳了，此时该怎么办呢？
+The upside is that if any machine goes down, no problem—other machines (nodes) still hold the complete queue data, and consumers can simply consume from those other nodes. The downsides: first, the performance overhead is huge—every message has to sync across all machines, eating up heavy network bandwidth! Second, because it isn't distributed, there's **zero horizontal scalability**: if a queue gets overloaded and you add more machines, the new machines also have to hold *all* data for that queue, so you **can't linearly scale** your queue capacity. Think about it: what do you do if a queue's data grows larger than a single machine's disk can hold?
 
+#### Quorum Queues (Recommended)
 
-#### Quorum Queues（仲裁队列，推荐）
+Introduced in RabbitMQ 3.8, Quorum Queues serve as the modern high-availability solution designed to replace traditional mirrored cluster mode.
 
-从 RabbitMQ 3.8 版本开始，引入了 Quorum Queues（仲裁队列）作为新的高可用解决方案，旨在替代传统的镜像集群模式。
+**Core Principle**: Built on the Raft consensus algorithm, Quorum Queues achieve data consistency across multiple nodes via quorum replication.
 
-**核心原理**：基于 Raft 共识算法，Quorum Queues 在多个节点之间通过 quorum 复制实现数据一致性。
+**Key Advantages**:
+- **Data Consistency**: Based on Raft, a message is only considered successfully written once confirmed by a majority (quorum) of nodes.
+- **Automatic Failover**: When the leader node goes down, a new leader is automatically elected with no manual intervention.
+- **Linear Scalability**: Replica counts can be scaled independently without being constrained by single-node capacity.
+- **Persistence Optimization**: Supports segmented storage for better performance during log compaction/rollover.
 
-**主要优势**：
-- **数据一致性**：基于 Raft 算法，保证消息在 quorum 多数节点确认后才算写入成功
-- **自动故障转移**：leader 节点宕机后，自动重新选举，无需手动干预
-- **线性扩展**：可以独立扩展副本数量，不受单节点容量限制
-- **持久化优化**：支持段式存储，滚动刷新时性能更优
-
-**配置示例**：
+**Configuration Example**:
 ```bash
 rabbitmqctl set_policy ha-quorum "^quorum\." '{"ha-mode":" quorum"}'
 ```
 
-**适用场景**：
-- 对数据可靠性要求高的生产环境
-- 需要更好扩展性的分布式部署
-- 替代传统镜像集群模式的升级路径
+**Use Cases**:
+- Production environments with strict data reliability requirements
+- Distributed deployments requiring better scalability
+- Upgrade path replacing legacy mirrored cluster setups
 
-**注意事项**：
-- Quorum Queues 仅支持持久化消息（persistent），不适用于临时队列
-- 资源消耗高于普通队列，需合理规划节点数量
-- 最低需要 3 节点才能形成有效的 quorum
+**Caveats**:
+- Quorum Queues only support persistent messages and cannot be used for transient/non-durable queues
+- Higher resource consumption than classic queues, so plan node counts carefully
+- Requires a minimum of 3 nodes to form an effective quorum
 
-**迁移建议**：对于现有使用镜像集群的队列，建议逐步迁移到 Quorum Queues。迁移过程中需注意消息持久化配置和消费者兼容性。
+**Migration Advice**: For existing queues using mirrored clustering, plan a gradual migration to Quorum Queues, paying close attention to message persistence settings and consumer compatibility.
 
-### Kafka 的高可用性
+### High Availability in Kafka
 
-Kafka 一个最基本的架构认识：由多个 broker 组成，每个 broker 是一个节点；你创建一个 topic，这个 topic 可以划分为多个 partition，每个 partition 可以存在于不同的 broker 上，每个 partition 就放一部分数据。
+Let's start with Kafka's fundamental architecture: it consists of multiple brokers, where each broker is a node. When you create a topic, that topic can be split into multiple partitions, and each partition can live on a different broker, holding a subset of the data.
 
-这就是**天然的分布式消息队列**，就是说一个 topic 的数据，是**分散放在多个机器上的，每个机器就放一部分数据**。
+This makes Kafka a **natively distributed message queue**: a single topic's data is **spread across multiple machines, with each machine storing part of the data**.
 
-实际上 RabbitMQ 之类的，并不是分布式消息队列，它就是传统的消息队列，只不过提供了一些集群、HA(High Availability, 高可用性) 的机制而已，因为无论怎么玩儿，RabbitMQ 一个 queue 的数据都是放在一个节点里的，镜像集群模式下，也是每个节点都放这个 queue 的完整数据。
+By contrast, systems like RabbitMQ aren't truly distributed message queues—they're traditional message queues with clustering and HA (High Availability) features bolted on, because a RabbitMQ queue's data always lives in full on a node (and in mirrored mode, the *entire* queue is duplicated on every node).
 
-Kafka 0.8 以前，是没有 HA 机制的，就是任何一个 broker 宕机了，那个 broker 上的 partition 就废了，没法写也没法读，没有什么高可用性可言。
+Before Kafka 0.8, there was no HA mechanism at all: if any broker went down, the partitions on that broker were dead—neither writable nor readable—meaning no high availability whatsoever.
 
-比如说，我们假设创建了一个 topic，指定其 partition 数量是 3 个，分别在三台机器上。但是，如果第二台机器宕机了，会导致这个 topic 的 1/3 的数据就丢了，因此这个是做不到高可用的。
+For example, suppose we created a topic with 3 partitions across three machines. If the second machine crashed, 1/3 of that topic's data was gone, so high availability simply didn't exist.
 
 ![kafka-before](./images/kafka-before.png)
 
-Kafka 0.8 以后，提供了 HA 机制，就是 replica（复制品） 副本机制。每个 partition 的数据都会同步到其它机器上，形成自己的多个 replica 副本。所有 replica 会选举一个 leader 出来，那么生产和消费都跟这个 leader 打交道，然后其他 replica 就是 follower。写的时候，leader 会负责把数据同步到所有 follower 上去，读的时候就直接读 leader 上的数据即可。只能读写 leader？很简单，**要是你可以随意读写每个 follower，那么就要 care 数据一致性的问题**，系统复杂度太高，很容易出问题。Kafka 会均匀地将一个 partition 的所有 replica 分布在不同的机器上，这样才可以提高容错性。
+Since Kafka 0.8, Kafka has provided an HA mechanism via **replicas**. Each partition's data is synced to other machines to form multiple replicas. Among all replicas for a partition, one is elected as the **leader**, and both producers and consumers interact exclusively with that leader; the remaining replicas are **followers**. On writes, the leader handles replicating data to all followers; on reads, consumers read directly from the leader. Why only read/write the leader? Simple: **if you allowed arbitrary reads/writes on every follower, you'd have to worry about data consistency**, which explodes system complexity and makes bugs far more likely. Kafka evenly distributes a partition's replicas across different machines to maximize fault tolerance.
 
 ![kafka-after](./images/kafka-after.png)
 
-这么搞，就有所谓的**高可用性**了，因为如果某个 broker 宕机了，没事儿，那个 broker 上面的 partition 在其他机器上都有副本的。如果这个宕机的 broker 上面有某个 partition 的 leader，那么此时会从 follower 中**重新选举**一个新的 leader 出来，大家继续读写那个新的 leader 即可。这就有所谓的高可用性了。
+With this setup, you get true **high availability**: if a broker goes down, no worries—the partitions on that broker have replicas on other machines. If the downed broker hosted the leader for a partition, a new leader is **re-elected** from the followers, and everyone keeps reading from and writing to the new leader. That's high availability.
 
-**写数据**的时候，生产者就写 leader，然后 leader 将数据落地写本地磁盘，接着其他 follower 自己主动从 leader 来 pull 数据。一旦所有 follower 同步好数据了，就会发送 ack 给 leader，leader 收到所有 follower 的 ack 之后，就会返回写成功的消息给生产者。（当然，这只是其中一种模式，还可以适当调整这个行为）
+**When writing data**, the producer writes to the leader, the leader writes the data to local disk, and the followers actively pull data from the leader. Once all followers finish syncing the data, they send an `ack` to the leader, and after receiving acks from all followers, the leader returns a write-success response to the producer. (Of course, this is just one configuration mode and can be tuned.)
 
-**消费**的时候，只会从 leader 去读，但是只有当一个消息已经被所有 follower 都同步成功返回 ack 的时候，这个消息才会被消费者读到。
+**When consuming**, consumers only read from the leader, and a message only becomes visible to consumers after all followers have successfully synced it and returned an `ack`.
 
-看到这里，相信你大致明白了 Kafka 是如何保证高可用机制的了，对吧？不至于一无所知，现场还能给面试官画画图。要是遇上面试官确实是 Kafka 高手，深挖了问，那你只能说不好意思，太深入的你没研究过。
+At this point, you should have a solid grasp of how Kafka ensures high availability, right? You won't draw a blank—in fact, you can even sketch the diagram for the interviewer on the spot. And if the interviewer happens to be a deep Kafka specialist and drills way down into obscure internals, you can politely say you haven't gone that deep into the internals yet.

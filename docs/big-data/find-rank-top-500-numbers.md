@@ -1,20 +1,20 @@
-# 如何找出排名前 500 的数？
+# How to Find the Top 500 Numbers?
 
-## 题目描述
+## Problem Description
 
-有 20 个数组，每个数组有 500 个元素，并且有序排列。如何在这 20\*500 个数中找出前 500 的数？
+There are 20 arrays, each containing 500 elements, and each array is already sorted. How do you find the top 500 largest numbers among these `20 * 500` numbers?
 
-## 解答思路
+## Solution Approach
 
-对于 TopK 问题，最常用的方法是使用堆排序。对本题而言，假设数组降序排列，可以采用以下方法：
+For TopK problems, the most commonly used method is heap sort (a priority queue). For this problem, assuming the arrays are sorted in descending order, you can use the following approach:
 
-首先建立大顶堆，堆的大小为数组的个数，即为 20，把每个数组最大的值存到堆中。
+First, build a **max-heap** of size equal to the number of arrays—that is, 20—and insert the largest value from each array into the heap.
 
-接着删除堆顶元素，保存到另一个大小为 500 的数组中，然后向大顶堆插入删除的元素所在数组的下一个元素。
+Next, pop the top element from the heap and save it into another array of size 500. Then insert the next element from the exact same array that the popped element came from into the max-heap.
 
-重复上面的步骤，直到删除完第 500 个元素，也即找出了最大的前 500 个数。
+Repeat the steps above until 500 elements have been popped, at which point you have found the top 500 largest numbers.
 
-> 为了在堆中取出一个数据后，能知道它是从哪个数组中取出的，从而可以从这个数组中取下一个值，可以把数组的指针存放到堆中，对这个指针提供比较大小的方法。
+> So that after popping an element from the heap we know which array it came from—and can therefore fetch the next value from that same array—we can store an array pointer/metadata object in the heap and provide a comparison method for it.
 
 ```java
 import lombok.Data;
@@ -28,17 +28,17 @@ import java.util.PriorityQueue;
 @Data
 public class DataWithSource implements Comparable<DataWithSource> {
     /**
-     * 数值
+     * Value
      */
     private int value;
 
     /**
-     * 记录数值来源的数组
+     * Tracks which array the value came from
      */
     private int source;
 
     /**
-     * 记录数值在数组中的索引
+     * Tracks the index of the value within its array
      */
     private int index;
 
@@ -49,9 +49,8 @@ public class DataWithSource implements Comparable<DataWithSource> {
     }
 
     /**
-     *
-     * 由于 PriorityQueue 使用小顶堆来实现，这里通过修改
-     * 两个整数的比较逻辑来让 PriorityQueue 变成大顶堆
+     * Since PriorityQueue is implemented as a min-heap, we reverse the
+     * comparison logic between two integers here to turn it into a max-heap.
      */
     @Override
     public int compareTo(DataWithSource o) {
@@ -64,19 +63,19 @@ class Test {
         int rowSize = data.length;
         int columnSize = data[0].length;
 
-        // 创建一个columnSize大小的数组，存放结果
+        // Create an array of size columnSize to store the results
         int[] result = new int[columnSize];
 
         PriorityQueue<DataWithSource> maxHeap = new PriorityQueue<>();
         for (int i = 0; i < rowSize; ++i) {
-            // 将每个数组的最大一个元素放入堆中
+            // Put the largest element of each array into the heap
             DataWithSource d = new DataWithSource(data[i][0], i, 0);
             maxHeap.add(d);
         }
 
         int num = 0;
         while (num < columnSize) {
-            // 删除堆顶元素
+            // Pop the top element from the heap
             DataWithSource d = maxHeap.poll();
             result[num++] = d.getValue();
             if (num >= columnSize) {
@@ -104,6 +103,6 @@ class Test {
 }
 ```
 
-## 方法总结
+## Summary
 
-求 TopK，不妨考虑一下堆排序？
+When solving TopK problems, why not consider using a heap?

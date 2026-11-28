@@ -1,97 +1,97 @@
-# 微服务架构的优势与不足
+﻿# Advantages and Disadvantages of Microservices Architecture
 
-## 开发单体式应用
+## Developing a Monolithic Application
 
-假设你正准备开发一款与 Uber 和 Hailo 竞争的出租车调度软件，经过初步会议和需求分析，你可能会手动或者使用基于 Rails、Spring Boot、Play 或者 Maven 的生成器开始这个新项目，它的六边形架构是模块化的 ，架构图如下：
+Suppose you are about to build a taxi-hailing application to compete with Uber and Hailo. After initial meetings and requirements analysis, you would probably start the new project manually or using a project generator based on Rails, Spring Boot, Play, or Maven. It has a modular hexagonal architecture, as shown below:
 
 ![monolithic-application-architecture-diagram](./images/monolithic-application-architecture-diagram.png)
 
-应用核心是业务逻辑，由定义服务、域对象和事件的模块完成。围绕着核心的是与外界打交道的适配器。适配器包括数据库访问组件、生产和处理消息的消息组件，以及提供 API 或者 UI 访问支持的 web 模块等。
+At the core of the application is the business logic, implemented by modules defining services, domain objects, and events. Surrounding the core are adapters that interact with the outside world—including database access components, messaging components that produce and consume messages, and web modules that expose APIs or serve the UI.
 
-尽管也是模块化逻辑，但是最终它还是会打包并部署为单体式应用。具体的格式依赖于应用语言和框架。例如，许多 Java 应用会被打包为 WAR 格式， 部署在 Tomcat 或者 Jetty 上，而另外一些 Java 应用会被打包成自包含的 JAR 格式，同样，Rails 和 Node.js 会被打包成层级目录。
+Despite having a logically modular design, the application is ultimately packaged and deployed as a **monolith**. The exact packaging format depends on the language and framework: many Java applications are packaged as WAR files deployed on Tomcat or Jetty, while others are packaged as self-contained JARs; similarly, Rails and Node.js applications are packaged as a directory hierarchy.
 
-这种应用开发风格很常见，因为 IDE 和其它工具都擅长开发一个简单应用，这类应用也很易于调试，只需要简单运行此应用，用 Selenium 链接 UI 就可以完成端到端测试。单体式应用也易于部署，只需要把打包应用拷贝到服务器端，通过在负载均衡器后端运行多个拷贝就可以轻松实现应用扩展。在早期这 类应用运行的很好。
+This style of application development is very common because IDEs and other tools are built to excel at developing a single application. Such applications are also easy to debug and easy to test end-to-end by simply launching the app and running Selenium against the UI. Monolithic applications are also simple to deploy—you just copy the packaged application to a server—and easy to scale horizontally by running multiple copies behind a load balancer. In the early stages, this style works very well.
 
-## 单体式应用的不足
+## Drawbacks of Monolithic Applications
 
-不幸的是，这种简单方法却有很大的局限性。一个简单的应用会随着时间推移逐渐变大。在每次的 sprint 中， 开发团队都会面对新“故事”，然后开发许多新代码。几年后，这个小而简单的应用会变成了一个巨大的怪物。这儿有一个例子，我最近和一个开发者讨论，他正在 写一个工具，用来分析他们一个拥有数百万行代码的应用中 JAR 文件之间的依赖关系。我很确信这个代码正是很多开发者经过多年努力开发出来的一个怪物。
+Unfortunately, this simple approach has serious limitations. A small, simple application grows larger over time. In every sprint, the development team picks up new user stories and writes lots of new code. A few years later, that small, simple application has turned into a massive monster. For example, I recently spoke with a developer who was writing a tool just to analyze the dependencies among JAR files in their multi-million-line application. I'm pretty sure that codebase was the product of years of hard work by many developers turning it into a beast.
 
-一旦你的应用变成一个又大又复杂的怪物，那开发团队肯定很痛苦。敏捷开发和部署举步维艰，其中最主要问题就是这个应用太复杂，以至于任何单个开发 者都不可能搞懂它。因此，修正 bug 和正确的添加新功能变的非常困难，并且很耗时。另外，团队士气也会走下坡路。如果代码难于理解，就不可能被正确的修 改。最终会走向巨大的、不可理解的泥潭。
+Once your application becomes a huge, complex monolith, your development team is in for a world of pain. Agile development and deployment grind to a halt, largely because the application is too complex for any single developer to fully understand. As a result, fixing bugs and implementing new features correctly becomes extremely difficult and time-consuming. Team morale suffers too: when code is hard to understand, it stops being modified cleanly, eventually degenerating into a giant, incomprehensible **big ball of mud**.
 
-单体式应用也会降低开发速度。应用越大，启动时间会越长。比如，最近的一个调查表明，有时候应用的启动时间居然超过了 12 分钟。我还听说某些应用需要 40 分钟启动时间。如果开发者需要经常重启应用，那么大部分时间就要在等待中渡过，生产效率受到极大影响。
+Monolithic applications also slow down development velocity. The larger the application, the longer it takes to start up. For instance, a recent survey showed startup times sometimes exceeding 12 minutes—and I've even heard of applications taking 40 minutes to start. If developers have to restart the application frequently, they end up spending much of their day waiting, severely hurting productivity.
 
-另外，复杂而巨大的单体式应用也不利于持续性开发。今天，SaaS 应用常态就是每天会改变很多次，而这对于单体式应用模式非常困难。另外，这种变化带来的影响并没有很好的被理解，所以不得不做很多手工测试。那么接下来，持续部署也会很艰难。
+Moreover, a huge, complex monolith makes continuous deployment difficult. Today, SaaS applications routinely deploy changes multiple times a day, which is very hard to pull off with a monolith. Because the impact of a change isn't well understood, teams are forced to rely heavily on manual testing, making continuous deployment even harder.
 
-单体式应用在不同模块发生资源冲突时，扩展将会非常困难。比如，一个模块完成一个 CPU 敏感逻辑，应该部署在 AWS EC2 Compute Optimized instances，而另外一个内存数据库模块更合适于 EC2 Memory-optimized instances。然而，由于这些模块部署在一起，因此不得不在硬件选择上做一个妥协。
+Monolithic applications are also difficult to scale when different modules have conflicting resource requirements. For example, one module might perform CPU-intensive work best suited to AWS EC2 Compute Optimized instances, while another might be an in-memory database module better suited to EC2 Memory Optimized instances. Because all modules are deployed together, you are forced to compromise on hardware selection.
 
-单体式应用另外一个问题是可靠性。因为所有模块都运行在一个进程中，任何一个模块中的一个 bug，比如内存泄露，将会有可能弄垮整个进程。除此之外，因为所有应用实例都是唯一的，这个 bug 将会影响到整个应用的可靠性。
+Another issue with monoliths is reliability. Because all modules run inside the same process, a bug in any single module—such as a memory leak—can potentially crash the entire process. Since all instances of the application are identical, that single bug undermines the availability of the entire application.
 
-最后，单体式应用使得采用新架构和语言非常困难。比如，设想你有两百万行采用 XYZ 框架写的代码。如果想改成 ABC 框架，无论是时间还是成本都是非常昂贵的，即使 ABC 框架更好。因此，这是一个无法逾越的鸿沟。你不得不在最初选择面前低头。
+Finally, monolithic applications make it very difficult to adopt new frameworks and languages. Suppose you have two million lines of code written in framework XYZ. Migrating to framework ABC—even if ABC is far better—would be prohibitively expensive in both time and cost. That creates an almost insurmountable barrier, locking you into the choices you made on day one.
 
-总结一下：一开始你有一个很成功的关键业务应用，后来就变成了一个巨大的，无法理解的怪物。因为采用过时的，效率低的技术，使得雇佣有潜力的开发者很困难。应用无法扩展，可靠性很低，最终，敏捷性开发和部署变的无法完成。
+To summarize: you start with a successful business-critical application, and eventually it mutates into a massive, unmaintainable monster. Outdated, low-productivity tech makes it hard to hire talented developers. The application can't scale cleanly, reliability suffers, and agile development and deployment become virtually impossible.
 
-那么如何应对呢？
+So how do you deal with this?
 
-## 微处理架构——处理复杂事物
+## Microservices Architecture — Tackling Complexity
 
-许多公司，比如 Amazon、eBay 和 NetFlix，通过采用微处理结构模式解决了上述问题。其思路不是开发一个巨大的单体式的应用，而是将应用分解为小的、互相连接的微服务。
+Many companies—such as Amazon, eBay, and Netflix—have solved these problems by adopting the **microservices architecture** pattern. Instead of building a giant monolithic application, the idea is to decompose the application into a suite of small, interconnected services.
 
-一个微服务一般完成某个特定的功能，比如下单管理、客户管理等等。每一个微服务都是微型六角形应用，都有自己的业务逻辑和适配器。一些微服务还会 发布 API 给其它微服务和应用客户端使用。其它微服务完成一个 Web UI，运行时，每一个实例可能是一个云 VM 或者是 Docker 容器。
+Each microservice typically implements a specific business capability, such as order management or customer management. Every microservice is a mini hexagonal application with its own business logic and adapters. Some microservices expose APIs consumed by other microservices and client applications, while others implement a Web UI. At runtime, each service instance is often a cloud VM or a Docker container.
 
-比如，一个前面描述系统可能的分解如下：
+For example, the system described earlier could be decomposed as follows:
 
 ![deal-with-complex things-1](./images/deal-with-complex-things-1.png)
 
-每一个应用功能区都使用微服务完成，另外，Web 应用会被拆分成一系列简单的 Web 应用（比如一个对乘客，一个对出租车驾驶员）。这样的拆分对于不同用户、设备和特殊应用场景部署都更容易。
+Every functional area of the application is implemented as a microservice, and the web application itself is split into a set of simpler web apps (e.g., one for passengers and one for drivers). Splitting the UI like this makes it easier to deploy tailored experiences for different users, devices, and specialized use cases.
 
-每一个后台服务开放一个 REST API，许多服务本身也采用了其它服务提供的 API。比如，驾驶员管理使用了告知驾驶员一个潜在需求的通知服务。UI 服务激活其它服务来更新 Web 页面。所有服务都是采用异步的，基于消息的通讯。微服务内部机制将会在后续系列中讨论。
+Each backend service exposes a REST API, and many services also consume APIs provided by other services. For example, Driver Management uses a Notification service to alert drivers of potential ride requests, and the UI service invokes other services to render web pages. Services can also communicate via asynchronous, message-based mechanisms. We will explore inter-service communication in detail in subsequent articles.
 
-一些 REST API 也对乘客和驾驶员采用的移动应用开放。这些应用并不直接访问后台服务，而是通过 API Gateway 来传递中间消息。API Gateway 负责负载均衡、缓存、访问控制、API 计费监控等等任务，可以通过 NGINX 方便实现，后续文章将会介绍到 API Gateway。
+Some REST APIs are exposed to the mobile apps used by passengers and drivers. However, these clients do not call backend services directly; instead, traffic passes through an **API Gateway**. The API Gateway handles tasks such as load balancing, caching, access control, API metering, and monitoring, and can easily be implemented using NGINX. We'll cover API Gateways in a later article as well.
 
 ![deal-with-complex-things-2](./images/deal-with-complex-things-2.png)
 
-微服务架构模式在上图中对应于代表可扩展 Scale Cube 的 Y 轴，这是一个在《The Art of Scalability》书中描述过的三维扩展模型。另外两个可扩展轴，X 轴由负载均衡器后端运行的多个应用副本组成，Z 轴是将需求路由到相关服务。
+In the diagram above, the microservices architecture corresponds to the **Y-axis** of the **Scale Cube**, a three-dimensional scalability model described in *The Art of Scalability*. The other two axes are the **X-axis**, which scales by running multiple identical copies of the application behind a load balancer, and the **Z-axis**, which scales by partitioning data and routing requests to the appropriate shard.
 
-应用基本可以用以上三个维度来表示，Y 轴代表将应用分解为微服务。运行时，X 轴代表运行多个隐藏在负载均衡器之后的实例，提供吞吐能力。一些应用可能还是用 Z 轴将服务分区。下面的图演示行程管理服务如何部署在运行于 AWS EC2 上的 Docker 上。
+Applications can essentially scale along all three dimensions: the Y-axis decomposes the application into microservices; at runtime, the X-axis runs multiple instances of each service behind a load balancer to increase throughput; and some applications also use the Z-axis to partition services. The diagram below shows how the Trip Management service is deployed using Docker on AWS EC2:
 
 ![deal-with-complex-things-3](./images/deal-with-complex-things-3.png)
 
-运行时，行程管理服务由多个服务实例构成。每一个服务实例都是一个 Docker 容器。为了保证高可用，这些容器一般都运行在多个云 VM 上。服务实例前是一层诸如 NGINX 的负载均衡器，他们负责在各个实例间分发请求。负载均衡器也同时处理其它请求，例如缓存、权限控制、API 统计和监控。
+At runtime, the Trip Management service consists of multiple service instances, each running in a Docker container. For high availability, these containers run across multiple cloud VMs. Sitting in front of the service instances is a load balancer such as NGINX that distributes requests across instances and can also handle caching, access control, API statistics, and monitoring.
 
-这种微服务架构模式深刻影响了应用和数据库之间的关系， **不像传统多个服务共享一个数据库，微服务架构每个服务都有自己的数据库** 。另外，这种思路也影响到了企业级数据模式。同时，这种模式意味着多份数据，但是，如果你想获得微服务带来的好处，每个服务独有一个数据库是必须的，因为这种架构需要这种松耦合。下面的图演示示例应用数据库架构。
+The microservices pattern also profoundly affects the relationship between applications and databases. **Unlike the traditional approach where multiple services share a single database, in a microservices architecture each service owns its own database.** This naturally impacts enterprise data modeling and means some data will be duplicated—but if you want the benefits of microservices, having a private database per service is mandatory because it enforces the loose coupling the architecture requires. The diagram below illustrates the database architecture for our sample application:
 
 ![deal-with-complex-things-4](./images/deal-with-complex-things-4.png)
 
-每种服务都有自己的数据库，另外，每种服务可以用更适合自己的数据库类型，也被称作多语言一致性架构。比如，驾驶员管理（发现哪个驾驶员更靠近乘客），必须使用支持地理信息查询的数据库。
+Each service has its own database and can choose the database type best suited to its needs—an architecture known as **polyglot persistence**. For example, Driver Management (which needs to find which driver is closest to a passenger) must use a database that supports geospatial queries.
 
-表面上看来，微服务架构模式有点像 SOA，他们都由多个服务构成。但是，可以从另外一个角度看此问题，微服务架构模式是一个不包含 Web 服务 （WS-）和 ESB 服务的 SOA。微服务应用乐于采用简单轻量级协议，比如 REST，而不是 WS-，在微服务内部避免使用 ESB 以及 ESB 类似功能。微服 务架构模式也拒绝使用 canonical schema 等 SOA 概念。
+On the surface, microservices look a bit like SOA—both consist of multiple services. One way to view it, however, is that microservices is SOA *without* Web Services (`WS-*`) and an Enterprise Service Bus (ESB). Microservices applications favor simple, lightweight protocols like REST over `WS-*`, avoid ESBs and ESB-like middleware, and reject SOA concepts such as a canonical schema.
 
-## 微服务架构的好处
+## Benefits of Microservices Architecture
 
-微服务架构模式有很多好处。首先，通过分解巨大单体式应用为多个服务方法解决了复杂性问题。在功能不变的情况下，应用 被分解为多个可管理的分支或服务。每个服务都有一个用 RPC-或者消息驱动 API 定义清楚的边界。微服务架构模式给采用单体式编码方式很难实现的功能提供 了模块化的解决方案，由此，单个服务很容易开发、理解和维护。
+The microservices pattern offers several major benefits. First, it **solves the problem of complexity** by decomposing a massive monolith into multiple manageable services. While total functionality stays the same, the application is broken into well-defined chunks, each with a clear boundary enforced by an RPC- or message-driven API. Microservices provide a level of modularity that is hard to sustain in a monolithic codebase, making individual services much easier to develop, understand, and maintain.
 
-第二，这种架构使得每个服务都可以有专门开发团队来开发。开发者可以自由选择开发技术，提供 API 服务。当然，许多公司试图避免混乱，只提供某些 技术选择。然后，这种自由意味着开发者不需要被迫使用某项目开始时采用的过时技术，他们可以选择现在的技术。甚至于，因为服务都是相对简单，即使用现在技 术重写以前代码也不是很困难的事情。
+Second, it **allows each service to be developed independently by a dedicated team**. Developers are free to choose whatever technologies make sense for building the service and exposing its API. Of course, many companies impose sensible guardrails to avoid chaos, but this freedom means developers aren't stuck using obsolete tech chosen at the start of the project—they can adopt modern stacks. In fact, because individual services are relatively small, rewriting an existing service using newer technology is completely feasible.
 
-第三，微服务架构模式是每个微服务独立的部署。开发者不再需要协调其它服务部署对本服务的影响。这种改变可以加快部署速度。UI 团队可以采用 AB 测试，快速的部署变化。微服务架构模式使得持续化部署成为可能。
+Third, the microservices pattern **enables independent deployment of each service**. Developers no longer have to coordinate their deployments with other teams' changes. This dramatically speeds up deployment velocity: UI teams can run A/B tests and ship changes rapidly, making continuous deployment genuinely achievable.
 
-最后，微服务架构模式使得每个服务独立扩展。你可以根据每个服务的规模来部署满足需求的规模。甚至于，你可以使用更适合于服务资源需求的硬件。比 如，你可以在 EC2 Compute Optimized instances 上部署 CPU 敏感的服务，而在 EC2 memory-optimized instances 上部署内存数据库。
+Finally, microservices **allow each service to be scaled independently**. You can deploy just the right number of instances for each service's workload, and even match hardware to each service's resource profile—for example, deploying a CPU-intensive service on EC2 Compute Optimized instances and an in-memory database service on EC2 Memory Optimized instances.
 
-## 微服务架构的不足
+## Drawbacks of Microservices Architecture
 
-Fred Brooks 在 30 年前写道，“there are no silver bullets”，像任何其它科技一样，微服务架构也有不足。其中一个跟他的名字类似，『微服务』强调了服务大小，实际上，有一些开发者鼓吹建立稍微大一 些的，10-100 LOC 服务组。尽管小服务更乐于被采用，但是不要忘了这只是终端的选择而不是最终的目的。微服务的目的是有效的拆分应用，实现敏捷开发和部署。
+As Fred Brooks wrote over 30 years ago, *"there are no silver bullets."* Like any other technology, microservices come with drawbacks. One issue starts with the name itself: "microservice" emphasizes service size, and some developers advocate building tiny services of 10–100 lines of code. While smaller services are often preferable, remember that size is a means to an end, not the goal itself. The real goal of microservices is to effectively decompose the application to enable agile development and deployment.
 
-另外一个主要的不足是，微服务应用是分布式系统，由此会带来固有的复杂性。开发者需要在 RPC 或者消息传递之间选择并完成进程间通讯机制。更甚 于，他们必须写代码来处理消息传递中速度过慢或者不可用等局部失效问题。当然这并不是什么难事，但相对于单体式应用中通过语言层级的方法或者进程调用，微 服务下这种技术显得更复杂一些。
+Another major drawback is that a microservices application is a **distributed system**, which brings inherent complexity. Developers must choose and implement an inter-process communication mechanism—whether RPC or messaging—and write code to handle partial failures such as slow responses or unavailable services. None of this is impossible, of course, but it is noticeably more complex than making in-process method or function calls in a monolith.
 
-另外一个关于微服务的挑战来自于分区的数据库架构。商业交易中同时给多个业务分主体更新消息很普遍。这种交易对于单体式应用来说很容易，因为只有 一个数据库。在微服务架构应用中，需要更新不同服务所使用的不同的数据库。使用分布式交易并不一定是好的选择，不仅仅是因为 CAP 理论，还因为今天高扩展 性的 NoSQL 数据库和消息传递中间件并不支持这一需求。最终你不得不使用一个最终一致性的方法，从而对开发者提出了更高的要求和挑战。
+Another challenge comes from the **partitioned database architecture**. Business transactions frequently need to update multiple business entities at the same time. In a monolith, this is easy because there is only one database. In a microservices application, you have to update different databases owned by different services. Distributed transactions are often not a good option—not only because of the CAP theorem, but also because today's highly scalable NoSQL databases and message brokers simply don't support them. Ultimately, you have to adopt an **eventual consistency** approach, which raises the bar for developers.
 
-测试一个基于微服务架构的应用也是很复杂的任务。比如，采用流行的 Spring Boot 架构，对一个单体式 web 应用，测试它的 REST API，是很容易的事情。反过来，同样的服务测试需要启动和它有关的所有服务（至少需要这些服务的 stubs）。再重申一次，不能低估了采用微服务架构带 来的复杂性。
+**Testing** a microservices-based application is also much harder. For example, testing the REST API of a Spring Boot monolithic web app is straightforward. By contrast, testing a similar service in a microservices architecture requires launching all the services it depends on (or at least spinning up stubs for them). Again, do not underestimate the complexity introduced by microservices.
 
-另外一个挑战在于，微服务架构模式应用的改变将会波及多个服务。比如，假设你在完成一个案例，需要修改服务 A、B、C，而 A 依赖 B，B 依赖 C。在 单体式应用中，你只需要改变相关模块，整合变化，部署就好了。对比之下，微服务架构模式就需要考虑相关改变对不同服务的影响。比如，你需要更新服务 C，然 后是 B，最后才是 A，幸运的是，许多改变一般只影响一个服务，而需要协调多服务的改变很少。
+Another challenge is **changes that span multiple services**. Suppose you are implementing a feature that requires modifying services A, B, and C, where A depends on B and B depends on C. In a monolith, you just change the relevant modules, integrate them, and deploy once. In a microservices architecture, you have to carefully coordinate rollouts across services—updating service C first, then B, and finally A. Fortunately, most changes affect only a single service, and coordinated multi-service changes are relatively rare.
 
-部署一个微服务应用也很复杂，一个分布式应用只需要简单在复杂均衡器后面部署各自的服务器就好了。每个应用实例是需要配置诸如数据库和消息中间件等基础服务。相对比，一个微服务应用一般由大批服务构成。例如，根据 Adrian Cockcroft， Hailo 有 160 个不同服务构成，NetFlix 有大约 600 个服务。每个服务都有多个实例。这就造成许多需要配置、部署、扩展和监控的部分，除此之外，你还需要完成一个服务发现机制（后续文章中发 表），以用来发现与它通讯服务的地址（包括服务器地址和端口）。传统的解决问题办法不能用于解决这么复杂的问题。接续而来，成功部署一个微服务应用需要开 发者有足够的控制部署方法，并高度自动化。
+**Deploying** a microservices application is also far more complex. A monolithic application only needs multiple servers behind a load balancer, with each instance configured to talk to infrastructure services like databases and message brokers. By contrast, a microservices application consists of a large number of services—for example, according to Adrian Cockcroft, Hailo had around 160 services and Netflix had around 600, each with multiple instances. That means vastly more moving parts to configure, deploy, scale, and monitor, plus you need a **service discovery** mechanism (covered in a later article) so services can locate the IP addresses and ports of the services they talk to. Traditional manual approaches simply cannot cope with this level of complexity, so successfully deploying microservices requires strong deployment discipline and a high degree of automation.
 
-一种自动化方法是使用 PaaS 服务，例如 Cloud Foundry。 PaaS 给开发者提供一个部署和管理微服务的简单方法，它把所有这些问题都打包内置解决了。同时，配置 PaaS 的系统和网络专家可以采用最佳实践和策略来 简化这些问题。另外一个自动部署微服务应用的方法是开发对于你来说最基础的 PaaS 系统。一个典型的开始点是使用一个集群化方案，比如配合 Docker 使 用 Mesos 或者 Kubernetes。后面的系列我们会看看如何基于软件部署方法例如 NGINX，可以方便的在微服务层面提供缓存、权限控制、API 统 计和监控。
+One way to automate this is to use a Platform as a Service (PaaS) such as Cloud Foundry, which gives developers a simple way to deploy and manage microservices while packaging away all the underlying infrastructure headaches—allowing systems and networking specialists to enforce best practices and policies inside the PaaS. Another option is to build your own lightweight PaaS foundation, typically starting with a cluster orchestrator such as Mesos or Kubernetes paired with Docker. Later in this series, we will also look at how software-based infrastructure like NGINX can easily provide caching, access control, API metering, and monitoring at the microservices edge.
 
-## 总结
+## Summary
 
-构建复杂的应用真的是非常困难。单体式的架构更适合轻量级的简单应用。如果你用它来开发复杂应用，那真的会很糟糕。微服务架构模式可以用来构建复杂应用，当然，这种架构模型也有自己的缺点和挑战。
+Building complex applications is genuinely hard. A monolithic architecture is a great fit for simple, lightweight applications—but if you use it to build a large, complex application, things get ugly fast. The microservices architectural pattern is well-suited for building complex applications, though it clearly brings its own set of drawbacks and challenges.
